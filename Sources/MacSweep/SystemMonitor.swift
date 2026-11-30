@@ -58,7 +58,7 @@ final class SystemMonitor {
     var overheating: Bool { thermalState == .serious || thermalState == .critical }
     var cpuAlert: Bool { cpuHighSince.map { Date().timeIntervalSince($0) > 60 } ?? false }
 
-    private var visibleSurfaces = 0
+    private var visible = false
     private var timer: Timer?
     private var lastTicks: Sensors.CPUTicks?
     private var lastNet: (date: Date, info: Sensors.NetworkInfo)?
@@ -67,29 +67,35 @@ final class SystemMonitor {
     private var energyBaseline: [pid_t: UInt64] = [:]
     private var pidsByGroup: [String: [pid_t]] = [:]
     private var lastHistoryAppend: Date?
+    private var lastDiskRead: Date?
     private var wasOnAC: Bool?
 
     init() {
-        sampleCheap()
+        sampleCheap(forceDisk: true)
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.thermalState = ProcessInfo.processInfo.thermalState }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sampleCheap() }
+            MainActor.assumeIsolated { self?.sampleCheap(forceDisk: true) }
+        }
+        // onDisappear doesn't fire when a SwiftUI window is closed (it's only hidden), so visibility
+        // comes from the windows themselves: the popover or the main window actually on screen.
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateVisibility() }
         }
         reschedule()
     }
 
-    /// Call from onAppear / onDisappear of the popover and the main window.
-    func setVisible(_ visible: Bool) {
-        visibleSurfaces = max(visibleSurfaces + (visible ? 1 : -1), 0)
+    private func updateVisibility() {
+        let onScreen = NSApp.windows.contains {
+            $0.className != "NSStatusBarWindow" && $0.isVisible && $0.occlusionState.contains(.visible)
+        }
+        guard onScreen != visible else { return }
+        visible = onScreen
         if visible {
-            sampleCheap()
+            sampleCheap(forceDisk: true)
             sampleProcesses()
-            Task.detached(priority: .utility) {
-                let size = Sensors.trashSize()
-                await MainActor.run { self.trash = size }
-            }
+            refreshTrash()
         }
         reschedule()
     }
@@ -116,7 +122,7 @@ final class SystemMonitor {
 
     private func reschedule() {
         timer?.invalidate()
-        let interval: TimeInterval = visibleSurfaces > 0 ? 2 : readout != .none ? 5 : 60
+        let interval: TimeInterval = visible ? 2 : readout != .none ? 5 : 60
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -125,15 +131,16 @@ final class SystemMonitor {
 
     private func tick() {
         sampleCheap()
-        if visibleSurfaces > 0 { sampleProcesses() }
+        if visible { sampleProcesses() }
     }
 
     // MARK: Sampling
 
-    /// Microsecond-scale reads only.
-    private func sampleCheap() {
+    /// Microsecond-scale reads only, except free space: it goes through CacheDelete (tens of ms), so it's read at most every 10 s.
+    private func sampleCheap(forceDisk: Bool = false) {
         let now = Date()
-        if let disk = Sensors.disk() {
+        if forceDisk || now.timeIntervalSince(lastDiskRead ?? .distantPast) >= 10, let disk = Sensors.disk() {
+            lastDiskRead = now
             diskFree = disk.free
             diskTotal = disk.total
             history.record(disk.free)
@@ -156,13 +163,14 @@ final class SystemMonitor {
         battery = Sensors.battery()
         trackUnplug(now)
 
-        guard visibleSurfaces > 0 else { return }
+        guard visible else { return }
         fanRPM = Sensors.fanRPM()
         let net = Sensors.network()
         if let last = lastNet {
             let seconds = max(now.timeIntervalSince(last.date), 0.5)
-            downRate = Double(net.bytesIn &- last.info.bytesIn) / seconds
-            upRate = Double(net.bytesOut &- last.info.bytesOut) / seconds
+            // Counters drop when an interface goes away (sleep, Wi-Fi or VPN reconnect); wrapping would read as exabytes.
+            downRate = Double(net.bytesIn >= last.info.bytesIn ? net.bytesIn - last.info.bytesIn : 0) / seconds
+            upRate = Double(net.bytesOut >= last.info.bytesOut ? net.bytesOut - last.info.bytesOut : 0) / seconds
         }
         lastNet = (now, net)
         ip = net.ip

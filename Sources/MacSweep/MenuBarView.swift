@@ -34,8 +34,7 @@ struct MenuBarView: View {
         .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
         .background(TopPinnedWindow(height: contentHeight))
         .frame(maxHeight: .infinity, alignment: .top)
-        .onAppear { monitor.setVisible(true); sweeper.refresh() }
-        .onDisappear { monitor.setVisible(false) }
+        .onAppear { sweeper.refresh() }
         .alert("Vysypat Koš?", isPresented: $confirmTrash) {
             Button("Vysypat", role: .destructive) { emptyTrash() }
             Button("Zrušit", role: .cancel) {}

@@ -142,8 +142,6 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .onAppear { monitor.setVisible(true) }
-        .onDisappear { monitor.setVisible(false) }
     }
 
     /// Plain rows instead of a sidebar List, which would paint the selection in the system's blue.
