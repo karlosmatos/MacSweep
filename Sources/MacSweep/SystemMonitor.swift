@@ -161,8 +161,9 @@ final class SystemMonitor {
         let net = Sensors.network()
         if let last = lastNet {
             let seconds = max(now.timeIntervalSince(last.date), 0.5)
-            downRate = Double(net.bytesIn &- last.info.bytesIn) / seconds
-            upRate = Double(net.bytesOut &- last.info.bytesOut) / seconds
+            // Counters drop when an interface goes away (sleep, Wi-Fi or VPN reconnect); wrapping would read as exabytes.
+            downRate = Double(net.bytesIn >= last.info.bytesIn ? net.bytesIn - last.info.bytesIn : 0) / seconds
+            upRate = Double(net.bytesOut >= last.info.bytesOut ? net.bytesOut - last.info.bytesOut : 0) / seconds
         }
         lastNet = (now, net)
         ip = net.ip

@@ -189,7 +189,7 @@ enum Format {
         let formatter = ByteCountFormatter()
         formatter.allowedUnits = [.useKB, .useMB, .useGB]
         formatter.countStyle = .file
-        return formatter.string(fromByteCount: Int64(max(bytesPerSecond, 0))) + "/s"
+        return formatter.string(fromByteCount: Int64(exactly: max(bytesPerSecond, 0).rounded()) ?? 0) + "/s"
     }
 
     /// Memory in binary gigabytes, like Activity Monitor: "11,5" of "16".
