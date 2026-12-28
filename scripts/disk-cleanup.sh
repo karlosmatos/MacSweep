@@ -110,6 +110,8 @@ app_caches() {
   for app in Slack discord Code Notion; do
     for c in Cache "Code Cache" GPUCache; do dirs+=("$HOME/Library/Application Support/$app/$c"); done
   done
+  # Copies of attachments opened in Mail; the originals stay in the messages.
+  dirs+=("$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads")
   existing "${dirs[@]}"
 }
 category app_caches app_caches empty
@@ -173,6 +175,20 @@ category codex old_sessions remove_sessions
 # Downloads older than 60 days -> Trash (recoverable)
 old_downloads() { find "$HOME/Downloads" -mindepth 1 -maxdepth 1 ! -name '.*' -mtime +60 -print0; }
 category downloads old_downloads to_trash
+
+# iPhone and iPad backups not updated for 90 days (usually a phone that is long gone) and
+# downloaded iOS updates -> Trash (recoverable). Reading the backups needs Full Disk Access.
+device_backups() {
+  for b in "$HOME/Library/Application Support/MobileSync/Backup/"*/; do
+    b=${b%/}
+    [ -n "$(find "$b/Info.plist" -mtime +90 2>/dev/null)" ] && printf '%s\0' "$b"
+  done
+  for u in "$HOME/Library/iTunes/"*" Software Updates"; do
+    [ -d "$u" ] && find "$u" -mindepth 1 -maxdepth 1 -name '*.ipsw' -print0
+  done
+  return 0
+}
+category device_backups device_backups to_trash
 
 # Rebuildable dependencies (node_modules, Python virtualenvs, Rust target) of projects in the folders
 # from $PROJECTS_FILE without file changes for 30 days. The key stays node_modules for existing skip files.

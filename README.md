@@ -7,12 +7,13 @@ A menu bar app that keeps a Mac's disk clean and shows what's slowing it down. N
 ## What it does
 
 **Menu bar**
-- Free space at a glance, plus a one-click sweep. Each category (package-manager caches, Docker build cache, app caches, Xcode build data, old simulators and device symbols, Homebrew downloads, old logs, old Downloads, dependencies of idle projects) can be unticked, or expanded to untick single items.
+- Free space at a glance, plus a one-click sweep. Each category (package-manager caches, Docker build cache, app caches, Xcode build data, old simulators and device symbols, Homebrew downloads, old logs, old Downloads, old iPhone and iPad backups, dependencies of idle projects) can be unticked, or expanded to untick single items.
 - Dependencies of idle projects (`node_modules`, Python virtualenvs, Rust `target`) are looked for in your project folders. The common ones (`~/Github`, `~/Developer`, `~/Projects`…) are picked up on first launch; change them under ⋯ › Project Folders.
-- Optional weekly sweep every Sunday at 10:00. It catches up if the Mac was asleep.
+- Weekly sweep every Sunday at 10:00, on by default for new installs. It catches up if the Mac was asleep.
+- iPhone and iPad backups that haven't been updated for 90 days, and downloaded iOS updates, go to the Trash.
 - Trash size, with a button to empty it.
 - Vitals: CPU temperature and fan, CPU, memory, battery (including which apps drained it since unplugging), network and uptime.
-- Warnings only when something is actually wrong: low disk space, space running out within two weeks at the current pace, a folder that grew 5 GB or more in a day, overheating, CPU busy for over a minute, or a Mac left running for weeks.
+- Warnings only when something is actually wrong: low disk space, space running out within two weeks at the current pace, a folder that grew 5 GB or more in a day, overheating, CPU busy for over a minute, a Mac left running for weeks, or a macOS protection that is off.
 - How fast free space shrinks and roughly when it runs out, from hourly samples of the last 30 days.
 
 **Shortcuts:** *Clean Up Mac* (returns the bytes freed) and *Free Disk Space* actions for Shortcuts, Spotlight and Siri.
@@ -21,18 +22,19 @@ A menu bar app that keeps a Mac's disk clean and shows what's slowing it down. N
 - **Disk Analysis:** browse what takes up space, then move selected items to the Trash.
 - **Files:** big files and duplicate files in your home folder (found through Spotlight), to move to the Trash.
 - **Apps:** uninstall apps together with their leftovers. A preview lists every file before anything is removed.
-- **Startup:** login items and background agents, with switches.
+- **Startup:** login items and background agents, with switches. Agents not signed by an identified developer are marked.
+- **Security:** whether Gatekeeper, SIP, XProtect, automatic security updates, FileVault and the firewall are on, and which background programs come from unknown developers. MacSweep doesn't scan for malware itself; macOS's XProtect does that.
 - **Advisor:** asks Claude to go through the disk, apps and processes and recommend what to clean up. It only reads; every recommendation links to the place in MacSweep where you act on it.
 - The sidebar graphs free space over the last 30 days.
 
 ## Install
 
-Download the DMG from [Releases](https://github.com/karlosmatos/MacSweep/releases/latest), open it and drag MacSweep to Applications. The app is signed with Developer ID and notarized, and it updates itself through Sparkle.
+Download the DMG from [Releases](https://github.com/karlosmatos/MacSweep/releases/latest), open it and drag MacSweep to Applications. The app is signed with Developer ID and notarized, and it updates itself silently through Sparkle. A fresh install starts at login.
 
 Requirements:
 - macOS 14 or later
-- [Mole](https://github.com/tw93/Mole) for Disk Analysis and Apps: `brew install mole`
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI for the Advisor (optional)
+- [Mole](https://github.com/tw93/Mole) for Disk Analysis and Apps: `brew install mole` (optional; without it those sections are hidden)
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI for the Advisor (optional; hidden without it)
 
 On first use, macOS asks for these permissions:
 - **Full Disk Access**, so folder sizes are complete. The app offers a shortcut to the setting.

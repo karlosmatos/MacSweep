@@ -13,6 +13,7 @@ struct MenuBarView: View {
     @State private var expanded: String?
     @State private var confirmTrash = false
     @State private var contentHeight: CGFloat = 0
+    @State private var security = SecurityModel.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -34,7 +35,7 @@ struct MenuBarView: View {
         .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
         .background(TopPinnedWindow(height: contentHeight))
         .frame(maxHeight: .infinity, alignment: .top)
-        .onAppear { sweeper.refresh() }
+        .onAppear { sweeper.refresh(); security.refresh() }
         .alert("Vysypat Koš?", isPresented: $confirmTrash) {
             Button("Vysypat", role: .destructive) { emptyTrash() }
             Button("Zrušit", role: .cancel) {}
@@ -68,7 +69,7 @@ struct MenuBarView: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("Otevřít MacSweep") { open(.analyze) }.keyboardShortcut("o")
+            Button("Otevřít MacSweep") { open(Section.available.first ?? .files) }.keyboardShortcut("o")
             Button("Znovu naskenovat") { sweeper.scan() }.keyboardShortcut("r")
             Divider()
             Toggle("Spouštět po přihlášení", isOn: Binding(get: { LoginItem.enabled }, set: { LoginItem.enabled = $0 }))
@@ -125,15 +126,21 @@ struct MenuBarView: View {
         }
         if !monitor.lowDisk, let days = daysLeft, days < 14 {
             WarningRow(icon: "chart.line.downtrend.xyaxis", tint: Theme.warn, title: String(localized: "Místo dojde asi za \(days) dní"),
-                       detail: String(localized: "Při tempu posledních dvou týdnů."), action: (String(localized: "Rozebrat s Poradcem"), { askAdvisorAboutDisk() }))
+                       detail: String(localized: "Při tempu posledních dvou týdnů."), action: diskAction)
         }
         if monitor.lowDisk {
             WarningRow(icon: "externaldrive.badge.exclamationmark", tint: Theme.warn, title: String(localized: "Dochází místo"),
                        detail: String(localized: "Pod 25 GB macOS zpomaluje a nestihne aktualizace."),
-                       action: (String(localized: "Rozebrat s Poradcem"), { askAdvisorAboutDisk() }))
+                       action: diskAction)
         } else if monitor.cpuAlert, !monitor.overheating, let top = monitor.topCPU.first {
             WarningRow(icon: "cpu", tint: Theme.warn, title: String(localized: "Procesor \(monitor.cpuPercent) % déle než minutu"),
                        detail: String(localized: "Nejvíc bere \(top.name)."), action: (String(localized: "Ukončit"), { monitor.quit(top) }))
+        }
+        if let problem = security.problems.first {
+            WarningRow(icon: "exclamationmark.shield", tint: Theme.warn,
+                       title: security.problems.count == 1 ? problem : String(localized: "Zabezpečení: \(security.problems.count) věcí k řešení"),
+                       detail: security.problems.count == 1 ? String(localized: "Co s tím, je v sekci Bezpečnost.") : problem,
+                       action: (String(localized: "Ukázat"), { open(.security) }))
         }
         if let boot = monitor.bootDate, Date().timeIntervalSince(boot) > 14 * 86_400 {
             WarningRow(icon: "power", tint: Theme.warn, title: String(localized: "Zapnuto \(Int(Date().timeIntervalSince(boot) / 86_400)) dní"),
@@ -142,6 +149,13 @@ struct MenuBarView: View {
                            : String(localized: "Restart uvolní paměť a dokončí čekající aktualizace."),
                        action: nil)
         }
+    }
+
+    /// The Advisor when Claude Code is installed, otherwise the big files list.
+    private var diskAction: (String, () -> Void) {
+        Section.advisor.isAvailable
+            ? (String(localized: "Rozebrat s Poradcem"), { askAdvisorAboutDisk() })
+            : (String(localized: "Velké soubory"), { open(.files) })
     }
 
     private var daysLeft: Int? { DiskHistory.daysLeft(free: monitor.diskFree, perDay: monitor.history.perDay) }
@@ -162,7 +176,7 @@ struct MenuBarView: View {
         case .done(let freed, let trashed):
             ResultRow(icon: "checkmark", tint: Theme.accent,
                       title: freed > 0 ? String(localized: "Uvolněno \(Format.bytes(freed))") : String(localized: "Hotovo"),
-                      detail: trashed ? String(localized: "Stažené soubory jsou v Koši. Místo se vrátí po vysypání.") : String(localized: "Další automatický úklid v neděli v 10:00."),
+                      detail: trashed ? String(localized: "Soubory jsou v Koši. Místo se vrátí po vysypání.") : String(localized: "Další automatický úklid v neděli v 10:00."),
                       actionTitle: String(localized: "OK"), action: sweeper.dismissResult)
         case .failed(let message):
             ResultRow(icon: "exclamationmark.circle", tint: Theme.danger, title: message,
@@ -171,9 +185,15 @@ struct MenuBarView: View {
             if sweeper.items.isEmpty && sweeper.scanning {
                 SkeletonList()
             } else if sweeper.visibleItems.isEmpty {
-                ResultRow(icon: "checkmark", tint: Theme.accent, title: String(localized: "Není co uvolnit"),
-                          detail: String(localized: "Víc místa najdeš v Analýze disku nebo mezi nepoužívanými aplikacemi."),
-                          actionTitle: String(localized: "Analýza"), action: { open(.analyze) })
+                if Section.analyze.isAvailable {
+                    ResultRow(icon: "checkmark", tint: Theme.accent, title: String(localized: "Není co uvolnit"),
+                              detail: String(localized: "Víc místa najdeš v Analýze disku nebo mezi nepoužívanými aplikacemi."),
+                              actionTitle: String(localized: "Analýza"), action: { open(.analyze) })
+                } else {
+                    ResultRow(icon: "checkmark", tint: Theme.accent, title: String(localized: "Není co uvolnit"),
+                              detail: String(localized: "Víc místa najdeš mezi velkými soubory a duplicitami."),
+                              actionTitle: String(localized: "Soubory"), action: { open(.files) })
+                }
             } else {
                 VStack(spacing: 0) {
                     ForEach(sweeper.visibleItems) { item in
@@ -231,7 +251,8 @@ struct MenuBarView: View {
 
     private var footer: some View {
         HStack(spacing: 2) {
-            ForEach(Section.allCases) { section in
+            // Security has its own warning row when something is off; six links would not fit.
+            ForEach(Section.available.filter { $0 != .security }) { section in
                 FooterLink(title: section.title) { open(section) }
             }
             Spacer(minLength: 0)
