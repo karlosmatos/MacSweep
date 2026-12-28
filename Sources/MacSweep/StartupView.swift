@@ -164,7 +164,8 @@ final class StartupModel {
     private static let interpreters = ["python", "node", "bun", "deno", "ruby", "perl", "php", "java"]
     /// Environment that can't make a signed program load other code. Anything else (DYLD_INSERT_LIBRARIES,
     /// NODE_OPTIONS, ELECTRON_RUN_AS_NODE…) could, and there are too many such variables to list.
-    private static let harmlessVariables: Set<String> = ["PATH", "HOME", "USER", "SHELL", "LANG", "TMPDIR", "TZ"]
+    /// PATH, HOME and SHELL aren't here: they decide which programs and config files get loaded.
+    private static let harmlessVariables: Set<String> = ["USER", "LANG", "TZ"]
     private static func harmless(_ name: String) -> Bool {
         harmlessVariables.contains(name) || name.hasPrefix("LC_") || name.hasPrefix("Malloc")
     }

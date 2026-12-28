@@ -80,9 +80,14 @@ struct SecurityTests {
         #expect(electron?.unknownDeveloper == true)
         let harmless = StartupModel.launchdItem(
             plist: ["Label": "local.ok", "Program": "/Applications/Signed.app/Contents/MacOS/Signed",
-                    "EnvironmentVariables": ["PATH": "/usr/bin", "LC_ALL": "C", "MallocErrorAbort": "1"]],
+                    "EnvironmentVariables": ["LANG": "C", "LC_ALL": "C", "MallocErrorAbort": "1"]],
             path: "/r.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
         #expect(harmless?.unknownDeveloper == false)
+        let home = StartupModel.launchdItem(
+            plist: ["Label": "local.home", "Program": "/Applications/Signed.app/Contents/MacOS/Signed",
+                    "EnvironmentVariables": ["HOME": "/tmp/evil"]],
+            path: "/q.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
+        #expect(home?.unknownDeveloper == true)
         #expect(StartupModel.launchdItem(plist: ["Program": "/bin/x"], path: "/w.plist", kind: .agent,
                                          disabled: [], teamID: { _ in nil }) == nil)
     }
