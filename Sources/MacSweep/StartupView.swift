@@ -16,11 +16,13 @@ struct StartupItem: Identifiable, Equatable {
     var enabled: Bool
     /// Apple Team ID of the signing developer ("Apple" for Apple's own); login items from System Events have none.
     var teamID: String? = nil
+    /// False for a plist MacSweep couldn't read: its real label is unknown, so it can't be switched.
+    var readable = true
 
-    var switchable: Bool { kind == .loginItem || kind == .agent }
+    var switchable: Bool { readable && (kind == .loginItem || kind == .agent) }
     /// Runs in the background but isn't signed by an identified developer: a script, or adware's usual hiding place.
     var unknownDeveloper: Bool { kind != .loginItem && teamID == nil }
-    /// launchctl label for BTM items.
+    /// launchctl label for launchd jobs; the plist's path for one that couldn't be read.
     var label: String { String(id.dropFirst(4)) }
 }
 
@@ -136,10 +138,13 @@ final class StartupModel {
                 let path = folder + "/" + name
                 let plist = FileManager.default.contents(atPath: path)
                     .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
-                // One that can't be read may still start something, so it shows as unknown. A readable one
-                // without a label or program (Google empties old ones this way) starts nothing.
-                guard let item = plist.map({ launchdItem(plist: $0, path: path, kind: kind, disabled: disabled, teamID: signingTeam) })
-                    ?? unreadableItem(path: path, kind: kind),
+                // One that can't be read may still start something, so it always shows, as unknown.
+                guard let plist else {
+                    items.append(unreadableItem(path: path, kind: kind))
+                    continue
+                }
+                // A readable one without a label or program (Google empties old ones this way) starts nothing.
+                guard let item = launchdItem(plist: plist, path: path, kind: kind, disabled: disabled, teamID: signingTeam),
                       seen.insert(item.label).inserted else { continue }
                 items.append(item)
             }
@@ -148,38 +153,48 @@ final class StartupModel {
     }
 
     static func unreadableItem(path: String, kind: StartupItem.Kind) -> StartupItem {
-        let label = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
-        return StartupItem(id: "job:" + label, kind: kind, name: label, detail: String(localized: "Soubor nejde přečíst"),
-                           appPath: nil, plistPath: path, enabled: true)
+        // Keyed by path: a file name could copy the label of something already trusted.
+        let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        return StartupItem(id: "job:" + path, kind: kind, name: name, detail: String(localized: "Soubor nejde přečíst"),
+                           appPath: nil, plistPath: path, enabled: true, readable: false)
     }
 
-    /// Programs that run a script: their own signature says nothing about the script.
-    private static let interpreters: Set<String> = [
-        "sh", "bash", "zsh", "env", "python", "python3", "node", "bun", "deno", "ruby", "perl", "osascript",
-    ]
+    /// Runtimes outside macOS that run a script, whose own signature says nothing about the script.
+    /// Versioned names (python3.12, perl5.34) match by prefix.
+    private static let interpreters = ["python", "node", "bun", "deno", "ruby", "perl", "php"]
 
     static func launchdItem(plist: [String: Any], path: String, kind: StartupItem.Kind, disabled: Set<String>,
                             teamID: (String) -> String?) -> StartupItem? {
         guard let label = plist["Label"] as? String else { return nil }
         let arguments = plist["ProgramArguments"] as? [String] ?? []
         guard let executable = plist["Program"] as? String ?? arguments.first else { return nil }
-        let runsScript = interpreters.contains((executable as NSString).lastPathComponent) && arguments.count > 1
+        let program = (executable as NSString).lastPathComponent
+        let runsScript = arguments.count > 1 && interpreters.contains { program.hasPrefix($0) }
+        let team = runsScript ? nil : teamID(executable)
+        // Apple's own jobs live in /System/Library, not in these folders: here an Apple tool (sh, curl,
+        // osascript…) runs whatever someone else told it to.
+        let systemTool = team == "Apple" && !executable.contains(".app/")
         let appPath = executable.range(of: ".app/").map { String(executable[..<$0.lowerBound]) + ".app" }
         let name = appPath.map { FileManager.default.displayName(atPath: $0).replacingOccurrences(of: ".app", with: "") } ?? label
         let off = disabled.contains(label) || plist["Disabled"] as? Bool == true
         return StartupItem(id: "job:" + label, kind: kind, name: name, detail: label, appPath: appPath, plistPath: path,
-                           enabled: !off, teamID: runsScript ? nil : teamID(executable))
+                           enabled: !off, teamID: systemTool ? nil : team)
     }
 
-    /// Team ID of a signed program, "Apple" for Apple's own; nil when unsigned or signed ad hoc.
+    /// Team ID of a program with a valid Apple-issued signature, "Apple" for Apple's own; nil when unsigned,
+    /// signed ad hoc or altered. The executable is checked too, so a modified binary loses its team.
     nonisolated static func signingTeam(_ path: String) -> String? {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return nil }
         var apple: SecRequirement?
         if SecRequirementCreateWithString("anchor apple" as CFString, [], &apple) == errSecSuccess,
-           SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateExecutable | kSecCSDoNotValidateResources), apple) == errSecSuccess {
+           SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), apple) == errSecSuccess {
             return "Apple"
         }
+        var issued: SecRequirement?
+        guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &issued) == errSecSuccess,
+              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), issued) == errSecSuccess
+        else { return nil }
         var info: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
               let info = info as? [String: Any] else { return nil }

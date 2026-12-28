@@ -59,14 +59,26 @@ struct SecurityTests {
             plist: ["Label": "local.script", "ProgramArguments": ["/usr/bin/python3", "/Users/x/script.py"]],
             path: "/z.plist", kind: .agent, disabled: [], teamID: { _ in "Apple" })
         #expect(item?.unknownDeveloper == true)
+        // Any Apple tool outside an app, not just interpreters: curl can fetch and run a script too.
+        let tool = StartupModel.launchdItem(
+            plist: ["Label": "local.fetch", "ProgramArguments": ["/usr/bin/curl", "-o", "/tmp/x", "https://example.com"]],
+            path: "/v.plist", kind: .agent, disabled: [], teamID: { _ in "Apple" })
+        #expect(tool?.unknownDeveloper == true)
+        let versioned = StartupModel.launchdItem(
+            plist: ["Label": "local.py", "ProgramArguments": ["/opt/homebrew/bin/python3.12", "a.py"]],
+            path: "/u.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
+        #expect(versioned?.unknownDeveloper == true)
         #expect(StartupModel.launchdItem(plist: ["Program": "/bin/x"], path: "/w.plist", kind: .agent,
                                          disabled: [], teamID: { _ in nil }) == nil)
     }
 
     @Test func unreadablePlistCountsAsUnknown() {
         let item = StartupModel.unreadableItem(path: "/Library/LaunchDaemons/com.example.hidden.plist", kind: .daemon)
-        #expect(item.label == "com.example.hidden")
+        // Keyed by path, so a file named after a trusted label isn't trusted, and it can't be switched.
+        #expect(item.label == "/Library/LaunchDaemons/com.example.hidden.plist")
+        #expect(item.name == "com.example.hidden")
         #expect(item.unknownDeveloper)
+        #expect(!item.switchable)
     }
 
     @Test func readsSigningOfRealPrograms() {
