@@ -134,14 +134,23 @@ final class StartupModel {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
             for name in names.sorted() where name.hasSuffix(".plist") {
                 let path = folder + "/" + name
-                guard let data = FileManager.default.contents(atPath: path),
-                      let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
-                      let item = launchdItem(plist: plist, path: path, kind: kind, disabled: disabled, teamID: signingTeam),
+                let plist = FileManager.default.contents(atPath: path)
+                    .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
+                // One that can't be read may still start something, so it shows as unknown. A readable one
+                // without a label or program (Google empties old ones this way) starts nothing.
+                guard let item = plist.map({ launchdItem(plist: $0, path: path, kind: kind, disabled: disabled, teamID: signingTeam) })
+                    ?? unreadableItem(path: path, kind: kind),
                       seen.insert(item.label).inserted else { continue }
                 items.append(item)
             }
         }
         return items
+    }
+
+    static func unreadableItem(path: String, kind: StartupItem.Kind) -> StartupItem {
+        let label = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        return StartupItem(id: "job:" + label, kind: kind, name: label, detail: String(localized: "Soubor nejde přečíst"),
+                           appPath: nil, plistPath: path, enabled: true)
     }
 
     /// Programs that run a script: their own signature says nothing about the script.
