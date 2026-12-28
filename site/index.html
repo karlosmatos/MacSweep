@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MacSweep — Disk cleanup and system monitoring for Mac</title>
+    <meta
+      name="description"
+      content="Find large files, clear developer caches and check your Mac’s health from the menu bar. A native app for macOS 14 and later."
+    />
+    <link rel="icon" href="assets/icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body id="top">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      style="position: absolute"
+      aria-hidden="true"
+    >
+      <symbol id="i-activity" viewBox="0 0 24 24">
+        <path
+          d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+        />
+      </symbol>
+      <symbol id="i-app-window" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="2" />
+        <path d="M14 4v4" />
+        <path d="M18 4v4" />
+        <path d="M2 8h20" />
+      </symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+        <path d="M7 7h10v10" />
+        <path d="M7 17 17 7" />
+      </symbol>
+      <symbol id="i-calendar-clock" viewBox="0 0 24 24">
+        <path d="M16 2v3" />
+        <path d="M17 15.5v1.7l1 .625" />
+        <path
+          d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"
+        />
+        <path d="M3 9h9.873" />
+        <path d="M8 2v3" />
+        <circle cx="17" cy="17" r="5" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24">
+        <path
+          d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+        />
+      </symbol>
+      <symbol id="i-folders" viewBox="0 0 24 24">
+        <path
+          d="M20 5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2.5a1.5 1.5 0 0 1 1.2.6l.6.8a1.5 1.5 0 0 0 1.2.6z"
+        />
+        <path
+          d="M3 8.268a2 2 0 0 0-1 1.738V19a2 2 0 0 0 2 2h11a2 2 0 0 0 1.732-1"
+        />
+      </symbol>
+      <symbol id="i-hard-drive" viewBox="0 0 24 24">
+        <path d="M10 16h.01" />
+        <path
+          d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+        />
+        <path d="M21.946 12.013H2.054" />
+        <path d="M6 16h.01" />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path
+          d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+        />
+      </symbol>
+      <symbol id="i-package" viewBox="0 0 24 24">
+        <path
+          d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"
+        />
+        <path d="M12 22V12" />
+        <polyline points="3.29 7 12 12 20.71 7" />
+        <path d="m7.5 4.27 9 5.15" />
+      </symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24">
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        />
+        <path d="M20 2v4" />
+        <path d="M22 4h-4" />
+        <circle cx="4" cy="20" r="2" />
+      </symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="bar wrap">
+        <a class="brand" href="#top"
+          ><img
+            src="assets/icon.png"
+            width="40"
+            height="40"
+            alt=""
+          />MacSweep</a
+        >
+        <nav aria-label="Main">
+          <a href="#demo">Try it</a><a href="#features">Features</a
+          ><a href="#install">Installation</a><a href="#faq">FAQ</a>
+        </nav>
+        <div class="controls">
+          <button id="theme" aria-label="Dark mode" aria-pressed="false">
+            <svg class="icon sun" aria-hidden="true">
+              <use href="#i-sun"></use></svg
+            ><svg class="icon moon" aria-hidden="true">
+              <use href="#i-moon"></use>
+            </svg>
+          </button>
+          <a
+            class="btn primary"
+            href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
+            ><img src="assets/apple.svg" alt="" />Download</a
+          >
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="intro">
+        <a
+          class="version"
+          href="https://github.com/karlosmatos/MacSweep/releases/latest"
+          ><span></span><b id="release">MacSweep 1.0.3</b>
+          <svg class="icon chevron-right" aria-hidden="true">
+            <use href="#i-chevron-right"></use></svg
+        ></a>
+        <h1>Make <em>room</em> on your Mac.</h1>
+        <p>
+          Find what’s eating your disk space, clear old build files and check
+          your Mac’s health. All from the menu bar.
+        </p>
+        <div class="actions">
+          <a
+            class="btn primary"
+            href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
+            ><img src="assets/apple.svg" alt="" />Download for Mac</a
+          >
+          <a class="btn" href="https://github.com/karlosmatos/MacSweep"
+            ><img src="assets/github.svg" alt="" />View source</a
+          >
+        </div>
+        <small
+          >macOS 14+ <b>·</b> <span id="size">2.6 MB</span> <b>·</b> Signed &amp;
+          notarized</small
+        >
+      </section>
+      <section
+        id="demo"
+        class="demo"
+        aria-label="Interactive disk cleanup example"
+      >
+        <div class="caption">
+          <span
+            ><svg class="icon hard-drive" aria-hidden="true">
+              <use href="#i-hard-drive"></use>
+            </svg>
+            Macintosh HD</span
+          ><span>Interactive demo</span>
+        </div>
+        <div class="meter">
+          <div class="amount">
+            <div><strong id="free">86.4 GB</strong> free of 500 GB</div>
+            <span id="gain">24.6 GB selected</span>
+          </div>
+          <div class="segments" aria-hidden="true">
+            <div class="used"></div>
+            <div class="savings"></div>
+          </div>
+          <div class="legend">
+            <span>Used</span><span>Selected</span><span>Free</span>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Choose what to clear</legend>
+          <label
+            ><input type="checkbox" checked value="84" /><img
+              src="assets/xcode.png"
+              alt=""
+            />Xcode build data<span>8.4 GB</span></label
+          >
+          <label
+            ><input type="checkbox" checked value="62" /><img
+              src="assets/docker.svg"
+              alt=""
+            />Docker build cache<span>6.2 GB</span></label
+          >
+          <label
+            ><input type="checkbox" checked value="43" /><svg
+              class="icon folder"
+              aria-hidden="true"
+            >
+              <use href="#i-folder"></use></svg
+            >Idle project dependencies<span>4.3 GB</span></label
+          >
+          <label
+            ><input type="checkbox" checked value="31" /><svg
+              class="icon package"
+              aria-hidden="true"
+            >
+              <use href="#i-package"></use></svg
+            >Developer tool caches<span>3.1 GB</span></label
+          >
+          <label
+            ><input type="checkbox" checked value="18" /><svg
+              class="icon app-window"
+              aria-hidden="true"
+            >
+              <use href="#i-app-window"></use></svg
+            >App caches<span>1.8 GB</span></label
+          >
+          <label
+            ><input type="checkbox" checked value="8" /><img
+              src="assets/homebrew.png"
+              alt=""
+            />Homebrew downloads<span>0.8 GB</span></label
+          >
+        </fieldset>
+        <div class="demo-foot">
+          <p id="status" role="status">
+            Sample data only. Your files stay untouched.
+          </p>
+          <button class="btn" id="sweep">
+            <svg class="icon sparkles" aria-hidden="true">
+              <use href="#i-sparkles"></use></svg
+            ><span>Free up 24.6 GB</span>
+          </button>
+        </div>
+      </section>
+      <section id="features" class="wrap block">
+        <h2>Inside MacSweep</h2>
+        <p>
+          Check your Mac at a glance, or open Disk Analysis to see exactly which
+          folders are taking up space.
+        </p>
+        <div class="tabs" role="group" aria-label="App screenshot">
+          <button aria-pressed="true" data-view="menu">Menu bar</button>
+          <button aria-pressed="false" data-view="disk">Disk Analysis</button>
+        </div>
+        <div class="showcase" data-view="menu">
+          <div class="shot">
+            <img
+              class="light"
+              src="assets/menu.png"
+              width="760"
+              height="1426"
+              loading="lazy"
+              alt="MacSweep menu showing cleanup options and system readings"
+            />
+            <img
+              class="night"
+              src="assets/dark.png"
+              width="760"
+              height="1426"
+              loading="lazy"
+              alt="MacSweep menu showing cleanup options and system readings in dark mode"
+            />
+            <img
+              class="disk"
+              src="assets/window.png"
+              width="1900"
+              height="1200"
+              loading="lazy"
+              alt="MacSweep Disk Analysis showing folders sorted by size"
+            />
+          </div>
+          <div class="notes">
+            <div>
+              <svg class="icon folders" aria-hidden="true">
+                <use href="#i-folders"></use>
+              </svg>
+              <h3>Choose what goes</h3>
+              <p>
+                Expand a cleanup category to keep individual items. The estimate
+                updates as you make your selection.
+              </p>
+            </div>
+            <div>
+              <svg class="icon activity" aria-hidden="true">
+                <use href="#i-activity"></use>
+              </svg>
+              <h3>Check system health</h3>
+              <p>
+                See CPU, memory, temperature and battery use. Track how much
+                space you have left over 30 days.
+              </p>
+            </div>
+            <div>
+              <svg class="icon calendar-clock" aria-hidden="true">
+                <use href="#i-calendar-clock"></use>
+              </svg>
+              <h3>Sweep every week</h3>
+              <p>
+                Cleanup runs on Sundays at 10 am. If your Mac is asleep,
+                MacSweep catches up when it wakes.
+              </p>
+            </div>
+            <div>
+              <svg class="icon shield-check" aria-hidden="true">
+                <use href="#i-shield-check"></use>
+              </svg>
+              <h3>Check your Mac’s protection</h3>
+              <p>
+                See whether Gatekeeper, FileVault, the firewall and automatic
+                security updates are on, and spot background programs from
+                unknown developers.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap guide block" id="changes" hidden>
+        <h2 id="changes-title">What’s new</h2>
+        <div>
+          <ul id="changes-list"></ul>
+          <p>
+            <a href="https://github.com/karlosmatos/MacSweep/releases"
+              >All releases</a
+            >
+          </p>
+        </div>
+      </section>
+      <section class="wrap guide block" id="install">
+        <h2>Installation</h2>
+        <ol>
+          <li>
+            <h3>Install MacSweep</h3>
+            <p>
+              <a href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
+                >Download the DMG</a
+              >, open it and drag MacSweep to Applications. Launch it and look
+              for the icon in your menu bar.
+            </p>
+          </li>
+          <li>
+            <h3>Review permissions</h3>
+            <p>
+              Full Disk Access lets MacSweep count files in protected folders.
+              It requests control of System Events to read and manage login
+              items.
+            </p>
+          </li>
+          <li>
+            <h3>Add the tools you need</h3>
+            <div class="dependency">
+              <img src="assets/mole.png" alt="" />
+              <div>
+                <a href="https://github.com/tw93/Mole">Mole</a>
+                <p>
+                  Needed for Disk Analysis and Apps, which stay hidden without
+                  it. With
+                  <a href="https://brew.sh/" class="inline-tool"
+                    ><img src="assets/homebrew.png" alt="" />Homebrew</a
+                  >
+                  installed, run this in Terminal.
+                </p>
+                <button class="copy" aria-label="Copy brew install mole">
+                  <code>brew install mole</code>
+                  <svg class="icon copy" aria-hidden="true">
+                    <use href="#i-copy"></use></svg
+                  ><svg class="icon check" aria-hidden="true">
+                    <use href="#i-check"></use>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="dependency">
+              <img src="assets/claude.png" alt="" />
+              <div>
+                <a href="https://code.claude.com/docs/en/overview"
+                  >Claude Code</a
+                >
+                <p>
+                  Only needed for Advisor. Install the CLI if you want cleanup
+                  suggestions from Claude.
+                </p>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+      <section class="wrap guide block" id="faq">
+        <h2>FAQ</h2>
+        <div>
+          <details>
+            <summary>
+              What happens when I run a sweep?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              MacSweep clears the categories you select. Some caches are deleted
+              directly and need to be rebuilt. Old downloads and old iPhone
+              backups go to the Trash; backups are only cleared once you tick
+              them. Review the selection before you start.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Can I find duplicate files?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              Yes. The Files tab uses Spotlight to find large files and
+              duplicates in your home folder. Review the results and move
+              selected items to the Trash.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Can I use MacSweep without AI?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              Yes. Only the optional Advisor uses
+              <span class="inline-tool"
+                ><img src="assets/claude.png" alt="" />Claude Code</span
+              >. It reviews disk, app and process information and suggests
+              actions. You decide which changes to make in MacSweep.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Does it work with Shortcuts?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              Yes. In
+              <span class="inline-tool"
+                ><img src="assets/shortcuts.png" alt="" />Shortcuts</span
+              >, “Clean Up Mac” runs a sweep and returns the number of bytes
+              freed. “Free Disk Space” reports how much space is available.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Does MacSweep scan for malware?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              No. macOS already does that with XProtect. MacSweep checks that
+              XProtect and the other built-in protections are on and up to
+              date, and flags background programs that aren’t signed by an
+              identified developer.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Which languages are supported?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              MacSweep follows your system language and supports English and
+              Czech.
+            </p>
+          </details>
+          <details>
+            <summary>
+              How do I get updates?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              Automatically. MacSweep checks for updates daily and installs
+              them in the background. You can also download new versions from
+              <a
+                class="inline-tool"
+                href="https://github.com/karlosmatos/MacSweep/releases"
+                ><img src="assets/github.svg" alt="" />GitHub Releases</a
+              >.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"
+        ><img src="assets/icon.png" width="34" height="34" alt="" />MacSweep</a
+      ><a href="https://www.karelmaly.com/"
+        >By Karel Malý
+        <svg class="icon arrow-up-right" aria-hidden="true">
+          <use href="#i-arrow-up-right"></use></svg></a
+      ><a href="https://github.com/karlosmatos/MacSweep/issues"
+        >Report an issue
+        <svg class="icon arrow-up-right" aria-hidden="true">
+          <use href="#i-arrow-up-right"></use></svg
+      ></a>
+    </footer>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds a Developer ID signed, notarized build/MacSweep-<version>.dmg and the Sparkle build/appcast.xml.
+# Builds a Developer ID signed, notarized build/MacSweep-<version>.dmg (plus a copy, build/MacSweep.dmg)
+# and the Sparkle build/appcast.xml.
 # Tag first (git tag v1.1) to set the version. Needs a notarytool keychain profile:
 #   xcrun notarytool store-credentials AC_NOTARY
 set -euo pipefail
@@ -29,6 +30,8 @@ echo "==> Notarizing DMG"
 xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature -v "$DMG"
+# Same file under a name without the version: the website links to releases/latest/download/MacSweep.dmg.
+cp "$DMG" build/MacSweep.dmg
 
 echo "==> Writing Sparkle appcast"
 # Signed with the EdDSA key stored in the keychain under the "macsweep" account (Sparkle's generate_keys).
@@ -52,4 +55,4 @@ cat > build/appcast.xml <<XML
   </channel>
 </rss>
 XML
-echo "Upload: gh release create v$VERSION $DMG build/appcast.xml"
+echo "Upload: gh release create v$VERSION $DMG build/MacSweep.dmg build/appcast.xml"

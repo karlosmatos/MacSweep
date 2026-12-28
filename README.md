@@ -53,6 +53,7 @@ This builds the app, signs it, installs it to `/Applications` and launches it. I
 | `Sources/MacSweep/` | the app (SwiftPM, no Xcode project) |
 | `scripts/disk-cleanup.sh` | the cleanup itself, bundled in the app; `--dry-run` prints what it would free |
 | `scripts/generate_icon.swift` | draws `Resources/AppIcon.icns` |
+| `site/` | the website, static; it reads the latest release from the GitHub API |
 
 ## Translations
 
@@ -67,8 +68,10 @@ swift build -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-pa
 ```sh
 git tag v1.0.2
 ./scripts/release.sh
-gh release create v1.0.2 build/MacSweep-1.0.2.dmg build/appcast.xml
+gh release create v1.0.2 build/MacSweep-1.0.2.dmg build/MacSweep.dmg build/appcast.xml
 ```
+
+Release notes are a list of `- ` lines: the website shows them under "What's new", along with the version and size of `MacSweep.dmg`.
 
 `release.sh` builds a notarized DMG and the Sparkle `appcast.xml`. It needs:
 - a Developer ID Application certificate
