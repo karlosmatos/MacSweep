@@ -120,7 +120,7 @@ final class PTYRunner: @unchecked Sendable {
         var slaveFD: Int32 = 0
         var size = winsize(ws_row: 50, ws_col: 160, ws_xpixel: 0, ws_ypixel: 0)
         guard openpty(&masterFD, &slaveFD, nil, nil, &size) == 0 else {
-            throw NSError(domain: "MacSweep", code: 1, userInfo: [NSLocalizedDescriptionKey: "openpty selhal"])
+            throw NSError(domain: "Zwoop", code: 1, userInfo: [NSLocalizedDescriptionKey: "openpty selhal"])
         }
         master = masterFD
         let slave = FileHandle(fileDescriptor: slaveFD, closeOnDealloc: true)
@@ -209,7 +209,7 @@ enum Format {
     }
 }
 
-/// Launch at login through the system's login items (shows as MacSweep in System Settings).
+/// Launch at login through the system's login items (shows as Zwoop in System Settings).
 enum LoginItem {
     static var enabled: Bool {
         get { SMAppService.mainApp.status == .enabled }

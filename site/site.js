@@ -6,7 +6,7 @@ function setTheme(dark) {
 }
 let preference = matchMedia('(prefers-color-scheme: dark)').matches
 try {
-  const saved = localStorage.getItem('macsweep:theme')
+  const saved = localStorage.getItem('zwoop:theme')
   if (saved) preference = saved === 'dark'
 } catch {
   /* Local storage may be disabled. Keep the system preference. */
@@ -16,7 +16,7 @@ theme.onclick = () => {
   const dark = !document.documentElement.classList.contains('dark')
   setTheme(dark)
   try {
-    localStorage.setItem('macsweep:theme', dark ? 'dark' : 'light')
+    localStorage.setItem('zwoop:theme', dark ? 'dark' : 'light')
   } catch {
     console.info('Theme applies to this page only.')
   }
@@ -94,13 +94,13 @@ copy.onclick = async () => {
 // The page keeps its built-in values when the API can't be reached (60 requests an hour per visitor).
 async function showRelease() {
   const response = await fetch(
-    'https://api.github.com/repos/karlosmatos/MacSweep/releases/latest'
+    'https://api.github.com/repos/karlosmatos/Zwoop/releases/latest'
   )
   if (!response.ok) return
   const release = await response.json()
   const version = release.tag_name.replace(/^v/, '')
-  $('#release').textContent = 'MacSweep ' + version
-  const dmg = release.assets.find((asset) => asset.name === 'MacSweep.dmg')
+  $('#release').textContent = 'Zwoop ' + version
+  const dmg = release.assets.find((asset) => asset.name === 'Zwoop.dmg')
   if (dmg) $('#size').textContent = (dmg.size / 1e6).toFixed(1) + ' MB'
   const changes = (release.body || '')
     .split('\n')

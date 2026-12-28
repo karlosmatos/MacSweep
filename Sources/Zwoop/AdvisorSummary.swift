@@ -1,6 +1,6 @@
 import Foundation
 
-/// What MacSweep already knows about the Mac, as plain text for an AI that can't look itself:
+/// What Zwoop already knows about the Mac, as plain text for an AI that can't look itself:
 /// OpenCode, a custom command, or a chat in the browser. Paths are shortened to ~ and nothing is read
 /// from inside files: sizes, names and settings only.
 @MainActor
@@ -25,7 +25,7 @@ enum AdvisorSummary {
         if let boot = monitor.bootDate {
             lines.append("Running for \(Int(Date().timeIntervalSince(boot) / 86_400)) days since the last restart")
         }
-        lines += section("MacSweep cleanup categories (what its sweep would free)",
+        lines += section("Zwoop cleanup categories (what its sweep would free)",
                          sweeper.visibleItems.map { "\($0.key): \(gb($0.bytes))" + (sweeper.isSelected($0) ? "" : " (unticked)") })
         lines += section("Biggest folders in the home folder", topFolders(folders))
         lines += section("Apps using the most memory", monitor.topMemory.prefix(8).map { "\($0.name): \(gb(Int64($0.value)))" })
@@ -55,10 +55,10 @@ enum AdvisorSummary {
         return value >= 10 ? "\(Int(value.rounded())) GB" : String(format: "%.1f GB", value)
     }
 
-    /// Asked in the browser: no tags, since there are no MacSweep buttons there.
+    /// Asked in the browser: no tags, since there are no Zwoop buttons there.
     static func webPrompt(question: String, summary: String) -> String {
         """
-        \(String(localized: "Jsi poradce pro úklid a výkon Macu. Níže jsou data z mého Macu, která posbírala aplikace MacSweep. Doporuč, co bezpečně uvolnit nebo vypnout, seřazené podle přínosu, a u každého bodu napiš riziko. Nic si nevymýšlej: když data nestačí, napiš, co zkontrolovat. Odpovídej česky a stručně."))
+        \(String(localized: "Jsi poradce pro úklid a výkon Macu. Níže jsou data z mého Macu, která posbírala aplikace Zwoop. Doporuč, co bezpečně uvolnit nebo vypnout, seřazené podle přínosu, a u každého bodu napiš riziko. Nic si nevymýšlej: když data nestačí, napiš, co zkontrolovat. Odpovídej česky a stručně."))
 
         \(String(localized: "Otázka:")) \(question)
 

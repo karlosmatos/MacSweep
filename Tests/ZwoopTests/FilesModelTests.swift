@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacSweep
+@testable import Zwoop
 
 struct FilesModelTests {
     @Test(arguments: [

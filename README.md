@@ -1,6 +1,8 @@
 <img src="Resources/AppIcon.png" width="96" alt="">
 
-# MacSweep
+# Zwoop
+
+Formerly MacSweep.
 
 A menu bar app that keeps a Mac's disk clean and shows what's slowing it down. Native SwiftUI, light on resources (about 0.15 % CPU when idle). The interface is in English and Czech, following the system language.
 
@@ -23,16 +25,16 @@ A menu bar app that keeps a Mac's disk clean and shows what's slowing it down. N
 - **Files:** big files and duplicate files in your home folder (found through Spotlight), to move to the Trash.
 - **Apps:** uninstall apps together with their leftovers. A preview lists every file before anything is removed.
 - **Startup:** login items and background agents, with switches. Agents not signed by an identified developer are marked.
-- **Security:** whether Gatekeeper, SIP, XProtect, automatic security updates, FileVault and the firewall are on, and which background programs come from unknown developers. MacSweep doesn't scan for malware itself; macOS's XProtect does that.
-- **Advisor:** asks an AI to go through the disk, apps and processes and recommend what to clean up; every recommendation links to the place in MacSweep where you act on it. It uses whichever of these is installed, each able only to read:
+- **Security:** whether Gatekeeper, SIP, XProtect, automatic security updates, FileVault and the firewall are on, and which background programs come from unknown developers. Zwoop doesn't scan for malware itself; macOS's XProtect does that.
+- **Advisor:** asks an AI to go through the disk, apps and processes and recommend what to clean up; every recommendation links to the place in Zwoop where you act on it. It uses whichever of these is installed, each able only to read:
   - Claude Code (allowed tools), Codex (`--sandbox read-only`, without the user's config and its MCP servers) and Gemini CLI (headless, under a policy that allows a few read commands) look around themselves.
-  - OpenCode (every tool denied) and a custom command such as `ollama run llama3.2` get a summary MacSweep collects: sizes, folder names, startup items, protection checks.
+  - OpenCode (every tool denied) and a custom command such as `ollama run llama3.2` get a summary Zwoop collects: sizes, folder names, startup items, protection checks.
   - Without any of them, the same summary is copied for ChatGPT, Gemini or Claude in the browser, after a preview.
 - The sidebar graphs free space over the last 30 days.
 
 ## Install
 
-Download the DMG from [Releases](https://github.com/karlosmatos/MacSweep/releases/latest), open it and drag MacSweep to Applications. The app is signed with Developer ID and notarized, and it updates itself silently through Sparkle. A fresh install starts at login.
+Download the DMG from [Releases](https://github.com/karlosmatos/Zwoop/releases/latest), open it and drag Zwoop to Applications. The app is signed with Developer ID and notarized, and it updates itself silently through Sparkle. A fresh install starts at login.
 
 Requirements:
 - macOS 14 or later
@@ -53,7 +55,7 @@ This builds the app, signs it, installs it to `/Applications` and launches it. I
 
 | File | Purpose |
 |---|---|
-| `Sources/MacSweep/` | the app (SwiftPM, no Xcode project) |
+| `Sources/Zwoop/` | the app (SwiftPM, no Xcode project) |
 | `scripts/disk-cleanup.sh` | the cleanup itself, bundled in the app; `--dry-run` prints what it would free |
 | `scripts/generate_icon.swift` | draws `Resources/AppIcon.icns` |
 | `site/` | the website, static; it reads the latest release from the GitHub API |
@@ -71,10 +73,10 @@ swift build -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-pa
 ```sh
 git tag v1.0.2
 ./scripts/release.sh
-gh release create v1.0.2 build/MacSweep-1.0.2.dmg build/MacSweep.dmg build/appcast.xml
+gh release create v1.0.2 build/Zwoop-1.0.2.dmg build/Zwoop.dmg build/appcast.xml
 ```
 
-Release notes are a list of `- ` lines: the website shows them under "What's new", along with the version and size of `MacSweep.dmg`.
+Release notes are a list of `- ` lines: the website shows them under "What's new", along with the version and size of `Zwoop.dmg`.
 
 `release.sh` builds a notarized DMG and the Sparkle `appcast.xml`. It needs:
 - a Developer ID Application certificate

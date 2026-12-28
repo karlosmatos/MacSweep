@@ -1,10 +1,10 @@
 import AppIntents
 
-/// Shortcuts actions. They run inside MacSweep (launched in the background if needed), so a sweep
+/// Shortcuts actions. They run inside Zwoop (launched in the background if needed), so a sweep
 /// started here shows its progress in the menu bar like any other.
 struct SweepIntent: AppIntent {
     static let title: LocalizedStringResource = "Uklidit Mac"
-    static let description = IntentDescription("Uvolní místo v kategoriích zaškrtnutých v MacSweepu a vrátí, kolik uvolnil.")
+    static let description = IntentDescription("Uvolní místo v kategoriích zaškrtnutých ve Zwoopu a vrátí, kolik uvolnil.")
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
@@ -16,7 +16,7 @@ struct SweepIntent: AppIntent {
 
     enum SweepError: Error, CustomLocalizedStringResourceConvertible {
         case failed
-        var localizedStringResource: LocalizedStringResource { "Úklid neproběhl. Buď už běží, nebo skončil chybou; podrobnosti jsou v MacSweepu." }
+        var localizedStringResource: LocalizedStringResource { "Úklid neproběhl. Buď už běží, nebo skončil chybou; podrobnosti jsou ve Zwoopu." }
     }
 }
 
@@ -30,7 +30,7 @@ struct FreeSpaceIntent: AppIntent {
     }
 }
 
-struct MacSweepShortcuts: AppShortcutsProvider {
+struct ZwoopShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SweepIntent(), phrases: ["Uklidit Mac v \(.applicationName)", "Clean up with \(.applicationName)"],
                     shortTitle: "Uklidit Mac", systemImageName: "sparkle")

@@ -51,7 +51,7 @@ final class AppState {
 }
 
 @main
-struct MacSweepApp: App {
+struct ZwoopApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     /// Read before anything below can write to the defaults.
     private let firstLaunch = FirstLaunch.detect()
@@ -78,7 +78,7 @@ struct MacSweepApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("MacSweep", id: "main") {
+        Window("Zwoop", id: "main") {
             MainView()
                 .environment(monitor)
                 .environment(state)
@@ -108,6 +108,19 @@ enum FirstLaunch {
     }
 }
 
+/// ~/Library/Application Support/Zwoop. Versions from before the rename kept it under MacSweep: moved on first use.
+enum AppFolder {
+    static let url: URL = {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let url = support.appendingPathComponent("Zwoop")
+        let old = support.appendingPathComponent("MacSweep")
+        if FileManager.default.fileExists(atPath: old.path), !FileManager.default.fileExists(atPath: url.path) {
+            do { try FileManager.default.moveItem(at: old, to: url) } catch { NSLog("Moving \(old.path) failed: \(error)") }
+        }
+        return url
+    }()
+}
+
 /// Sparkle: checks the appcast on GitHub Releases daily and installs signed updates.
 @MainActor
 enum Updates {
@@ -119,7 +132,7 @@ enum Updates {
     }
 }
 
-/// Opens the main window when MacSweep is launched or reopened from Finder, Spotlight or the Dock;
+/// Opens the main window when Zwoop is launched or reopened from Finder, Spotlight or the Dock;
 /// a launch at login stays in the menu bar only.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set by the menu bar label once it appears; a launch that comes first waits for it.

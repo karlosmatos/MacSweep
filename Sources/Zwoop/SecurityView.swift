@@ -210,7 +210,7 @@ struct SecurityView: View {
                                 Text("V pořádku").font(.caption).foregroundStyle(.secondary)
                             } else {
                                 Button("Je to v pořádku") { model.trust(item) }.buttonStyle(SecondaryButtonStyle())
-                                    .help(String(localized: "Program znáš a chceš, aby běžel. MacSweep na něj přestane upozorňovat."))
+                                    .help(String(localized: "Program znáš a chceš, aby běžel. Zwoop na něj přestane upozorňovat."))
                             }
                             if item.kind == .agent && item.switchable {
                                 Button("Vypnout") { model.switchOff(item) }.buttonStyle(SecondaryButtonStyle())

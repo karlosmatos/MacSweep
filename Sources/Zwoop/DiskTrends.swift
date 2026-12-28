@@ -61,8 +61,7 @@ final class FolderGrowth {
 
     nonisolated static let threshold: Int64 = 5_000_000_000
     private static let home = FileManager.default.homeDirectoryForCurrentUser.path
-    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MacSweep/folders.json")
+    private static let file = AppFolder.url.appendingPathComponent("folders.json")
 
     struct Snapshot: Codable {
         let date: Date
@@ -124,7 +123,7 @@ final class FolderGrowth {
     private func notify(_ growth: Growth) {
         let name = (growth.path as NSString).abbreviatingWithTildeInPath
         let title = String(localized: "\(name) narostla o \(Format.bytes(growth.bytes))")
-        let body = String(localized: "Za poslední den. Klikni na MacSweep v menu baru.")
+        let body = String(localized: "Za poslední den. Klikni na Zwoop v menu baru.")
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()

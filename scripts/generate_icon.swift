@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Draws the MacSweep app icon (free-space ring around the menu bar sparkle) and writes Resources/AppIcon.icns.
+// Draws the Zwoop app icon (free-space ring around the menu bar sparkle) and writes Resources/AppIcon.icns.
 // Run: swift scripts/generate_icon.swift
 import AppKit
 
