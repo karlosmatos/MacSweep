@@ -68,6 +68,11 @@ struct SecurityTests {
             plist: ["Label": "local.py", "ProgramArguments": ["/opt/homebrew/bin/python3.12", "a.py"]],
             path: "/u.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
         #expect(versioned?.unknownDeveloper == true)
+        let injected = StartupModel.launchdItem(
+            plist: ["Label": "local.inject", "Program": "/Applications/Signed.app/Contents/MacOS/Signed",
+                    "EnvironmentVariables": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]],
+            path: "/t.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
+        #expect(injected?.unknownDeveloper == true)
         #expect(StartupModel.launchdItem(plist: ["Program": "/bin/x"], path: "/w.plist", kind: .agent,
                                          disabled: [], teamID: { _ in nil }) == nil)
     }

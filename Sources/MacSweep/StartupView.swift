@@ -161,7 +161,11 @@ final class StartupModel {
 
     /// Runtimes outside macOS that run a script, whose own signature says nothing about the script.
     /// Versioned names (python3.12, perl5.34) match by prefix.
-    private static let interpreters = ["python", "node", "bun", "deno", "ruby", "perl", "php"]
+    private static let interpreters = ["python", "node", "bun", "deno", "ruby", "perl", "php", "java"]
+    /// Environment that makes a signed program load other code.
+    private static let codeLoadingVariables = [
+        "DYLD_", "NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "JAVA_TOOL_OPTIONS", "RUBYOPT", "PERL5OPT", "PERL5LIB",
+    ]
 
     static func launchdItem(plist: [String: Any], path: String, kind: StartupItem.Kind, disabled: Set<String>,
                             teamID: (String) -> String?) -> StartupItem? {
@@ -169,7 +173,9 @@ final class StartupModel {
         let arguments = plist["ProgramArguments"] as? [String] ?? []
         guard let executable = plist["Program"] as? String ?? arguments.first else { return nil }
         let program = ((executable as NSString).resolvingSymlinksInPath as NSString).lastPathComponent.lowercased()
+        let environment = (plist["EnvironmentVariables"] as? [String: Any])?.keys.map { $0.uppercased() } ?? []
         let runsScript = arguments.count > 1 && interpreters.contains { program.hasPrefix($0) }
+            || environment.contains { name in codeLoadingVariables.contains { name.hasPrefix($0) } }
         let team = runsScript ? nil : teamID(executable)
         // Apple's own jobs live in /System/Library, not in these folders: here an Apple program (sh, curl,
         // osascript…) runs whatever someone else told it to.
