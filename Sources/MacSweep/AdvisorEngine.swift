@@ -26,7 +26,7 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
     static let readCommands = [
         "du", "ls", "df", "mo status", "mo analyze", "mo clean --dry-run", "mo purge --dry-run",
         "mo installer --dry-run", "mo slim --dry-run", "mo uninstall --list", "mo uninstall --dry-run",
-        "docker system df", "brew list", "sfltool dumpbtm",
+        "docker system df", "brew list",
     ]
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser.path

@@ -38,62 +38,33 @@ struct SecurityTests {
         #expect(!SecurityModel.xprotectFresh(updated: now.addingTimeInterval(-61 * 86_400), now: now))
     }
 
-    @Test func flagsBackgroundItemsWithoutTeamID() throws {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let uid = getuid()
-        // URL must exist on disk; the home folder stands in for the plists.
-        let btm = """
-        ========================
-         Records for UID \(uid) : x
-        ========================
-         #1:
-                         Name: Signed Agent
-              Team Identifier: ABCDE12345
-                         Type: legacy agent (0x10008)
-                  Disposition: [enabled, allowed, notified] (0xb)
-                   Identifier: 8.com.example.signed
-                          URL: \(home)
-         #2:
-                         Name: node
-               Developer Name: (null)
-                         Type: legacy agent (0x10008)
-                  Disposition: [enabled, allowed, notified] (0xb)
-                   Identifier: 8.com.example.script
-                          URL: \(home)/
-        """
-        let items = StartupModel.btmItems(from: btm, disabled: [])
-        #expect(items.map(\.label) == ["com.example.signed", "com.example.script"])
-        #expect(items.map(\.unknownDeveloper) == [false, true])
-        #expect(items.first?.teamID == "ABCDE12345")
+    @Test func flagsBackgroundItemsWithoutTeamID() {
+        let team: (String) -> String? = { $0 == "/Applications/Signed.app/Contents/MacOS/Signed" ? "ABCDE12345" : nil }
+        let signed = StartupModel.launchdItem(
+            plist: ["Label": "com.example.signed", "Program": "/Applications/Signed.app/Contents/MacOS/Signed"],
+            path: "/x.plist", kind: .agent, disabled: [], teamID: team)
+        let unsigned = StartupModel.launchdItem(
+            plist: ["Label": "com.example.tool", "ProgramArguments": ["/usr/local/bin/tool", "--daemon"]],
+            path: "/y.plist", kind: .agent, disabled: ["com.example.tool"], teamID: team)
+        #expect(signed?.teamID == "ABCDE12345")
+        #expect(signed?.name == "Signed")
+        #expect(signed?.unknownDeveloper == false)
+        #expect(unsigned?.unknownDeveloper == true)
+        #expect(unsigned?.enabled == false)
     }
 
-    @Test func readsUserPathsWhenAnotherUserIsListedLast() {
-        // BTM writes home paths as /Users/<uid>/…; the uid is the record's own, not the last group's.
-        let uid = getuid()
-        let btm = """
-         Records for UID \(uid) : x
-         #1:
-                         Name: TouchBarLayers
-                         Type: legacy agent (0x10008)
-                  Disposition: [enabled, allowed, notified] (0xb)
-                   Identifier: 8.com.example.user
-                          URL: /Users/\(uid)/
-         Records for UID \(uid + 1) : y
-         #1:
-                         Name: Other
-                         Type: legacy agent (0x10008)
-                   Identifier: 8.com.example.other
-                          URL: /Users/\(uid + 1)/
-        """
-        #expect(StartupModel.btmItems(from: btm, disabled: []).map(\.label) == ["com.example.user"])
+    @Test func scriptRunByAppleInterpreterIsUnknown() {
+        // /usr/bin/python3 is Apple's, but the script it runs could be anything.
+        let item = StartupModel.launchdItem(
+            plist: ["Label": "local.script", "ProgramArguments": ["/usr/bin/python3", "/Users/x/script.py"]],
+            path: "/z.plist", kind: .agent, disabled: [], teamID: { _ in "Apple" })
+        #expect(item?.unknownDeveloper == true)
+        #expect(StartupModel.launchdItem(plist: ["Program": "/bin/x"], path: "/w.plist", kind: .agent,
+                                         disabled: [], teamID: { _ in nil }) == nil)
     }
 
-    @Test func deletedAgentIsNotStillInstalled() {
-        let gone = StartupItem(id: "btm:x", kind: .agent, name: "x", detail: "", appPath: nil,
-                               plistPath: "/nonexistent/x.plist", enabled: true)
-        let present = StartupItem(id: "btm:y", kind: .agent, name: "y", detail: "", appPath: nil,
-                                  plistPath: "/System/Library/LaunchAgents", enabled: true)
-        #expect(!gone.stillInstalled)
-        #expect(present.stillInstalled)
+    @Test func readsSigningOfRealPrograms() {
+        #expect(StartupModel.signingTeam("/bin/ls") == "Apple")
+        #expect(StartupModel.signingTeam("/nonexistent") == nil)
     }
 }

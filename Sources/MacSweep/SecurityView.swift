@@ -60,8 +60,6 @@ final class SecurityModel {
 
     private(set) var checks: [SecurityCheck] = []
     private(set) var unknownItems: [StartupItem] = []
-    /// False when the background items could not be read, so "all clear" is not claimed for them.
-    private(set) var startupChecked = false
     private(set) var xprotectVersion: String?
     private(set) var lastCheck: Date?
     /// Labels of background items the user recognised.
@@ -92,8 +90,6 @@ final class SecurityModel {
         async let firewall = ProcessRunner.output("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])
         async let configData = ProcessRunner.output("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SoftwareUpdate", "ConfigDataInstall"])
         async let critical = ProcessRunner.output("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SoftwareUpdate", "CriticalUpdateInstall"])
-        async let btm = ProcessRunner.output("/usr/bin/sfltool", ["dumpbtm"])
-        async let disabled = ProcessRunner.output("/bin/launchctl", ["print-disabled", "gui/\(getuid())"])
 
         let xprotect = Self.xprotectInfo()
         xprotectVersion = xprotect?.version
@@ -109,10 +105,7 @@ final class SecurityModel {
         if let out = try? await firewall { result.append(.init(kind: .firewall, ok: Self.firewallOn(out))) }
         checks = result
 
-        let btmText = (try? await btm) ?? ""
-        startupChecked = btmText.contains("Records for UID")
-        let disabledLabels = StartupModel.disabledLabels(from: (try? await disabled) ?? "")
-        unknownItems = StartupModel.btmItems(from: btmText, disabled: disabledLabels).filter { $0.unknownDeveloper && $0.stillInstalled }
+        unknownItems = await StartupModel.launchdItems().filter(\.unknownDeveloper)
     }
 
     func trust(_ item: StartupItem) {
@@ -187,7 +180,7 @@ struct SecurityView: View {
         let off = model.checks.filter { !$0.ok && $0.important }.count
         if model.checks.isEmpty { return String(localized: "Kontroluju ochranu Macu…") }
         if off == 0 && model.untrustedItems.isEmpty {
-            return model.startupChecked && model.checks.count == SecurityCheck.Kind.allCases.count
+            return model.checks.count == SecurityCheck.Kind.allCases.count
                 ? String(localized: "Ochrana Macu je zapnutá.")
                 : String(localized: "Zapnutá je všechna ochrana, kterou šlo zkontrolovat.")
         }
