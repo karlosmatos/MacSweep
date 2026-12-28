@@ -110,8 +110,6 @@ app_caches() {
   for app in Slack discord Code Notion; do
     for c in Cache "Code Cache" GPUCache; do dirs+=("$HOME/Library/Application Support/$app/$c"); done
   done
-  # Copies of attachments opened in Mail; the originals stay in the messages.
-  dirs+=("$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads")
   existing "${dirs[@]}"
 }
 category app_caches app_caches empty
@@ -178,9 +176,12 @@ category downloads old_downloads to_trash
 
 # iPhone and iPad backups not updated for 90 days (usually a phone that is long gone) and
 # downloaded iOS updates -> Trash (recoverable). Reading the backups needs Full Disk Access.
+# Archived backups (Finder's "Archive", folder name ending in -YYYYMMDD-HHMMSS) were kept on purpose.
+# MacSweep leaves this category unticked until the user ticks it.
 device_backups() {
   for b in "$HOME/Library/Application Support/MobileSync/Backup/"*/; do
     b=${b%/}
+    [[ "$b" =~ -[0-9]{8}-[0-9]{6}$ ]] && continue
     [ -n "$(find "$b/Info.plist" -mtime +90 2>/dev/null)" ] && printf '%s\0' "$b"
   done
   for u in "$HOME/Library/iTunes/"*" Software Updates"; do

@@ -60,6 +60,8 @@ final class SecurityModel {
 
     private(set) var checks: [SecurityCheck] = []
     private(set) var unknownItems: [StartupItem] = []
+    /// False when the background items could not be read, so "all clear" is not claimed for them.
+    private(set) var startupChecked = false
     private(set) var xprotectVersion: String?
     private(set) var lastCheck: Date?
     /// Labels of background items the user recognised.
@@ -99,14 +101,17 @@ final class SecurityModel {
         if let out = try? await gatekeeper { result.append(.init(kind: .gatekeeper, ok: Self.gatekeeperOn(out))) }
         if let out = try? await sip { result.append(.init(kind: .sip, ok: Self.sipOn(out))) }
         if let xprotect { result.append(.init(kind: .xprotect, ok: Self.xprotectFresh(updated: xprotect.updated))) }
-        let updates = [(try? await configData) ?? "", (try? await critical) ?? ""]
-        result.append(.init(kind: .updates, ok: Self.securityUpdatesOn(updates)))
+        if let on = Self.securityUpdatesOn([(try? await configData) ?? "", (try? await critical) ?? ""]) {
+            result.append(.init(kind: .updates, ok: on))
+        }
         if let out = try? await filevault { result.append(.init(kind: .filevault, ok: Self.fileVaultOn(out))) }
         if let out = try? await firewall { result.append(.init(kind: .firewall, ok: Self.firewallOn(out))) }
         checks = result
 
+        let btmText = (try? await btm) ?? ""
+        startupChecked = btmText.contains("Records for UID")
         let disabledLabels = StartupModel.disabledLabels(from: (try? await disabled) ?? "")
-        unknownItems = StartupModel.btmItems(from: (try? await btm) ?? "", disabled: disabledLabels).filter(\.unknownDeveloper)
+        unknownItems = StartupModel.btmItems(from: btmText, disabled: disabledLabels).filter(\.unknownDeveloper)
     }
 
     func trust(_ item: StartupItem) {
@@ -121,9 +126,15 @@ final class SecurityModel {
     static func fileVaultOn(_ output: String) -> Bool { output.contains("FileVault is On") }
     /// "Firewall is enabled. (State = 1)"; state 2 blocks everything, which is on too.
     static func firewallOn(_ output: String) -> Bool { output.contains("is enabled") || output.contains("State = 2") }
-    /// `defaults read` of ConfigDataInstall and CriticalUpdateInstall: a missing key is the default, which is on.
-    static func securityUpdatesOn(_ outputs: [String]) -> Bool {
-        !outputs.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "0" }
+    /// `defaults read` of ConfigDataInstall and CriticalUpdateInstall: "1", or a missing key (the default) is on;
+    /// "0" is off; anything else means the check didn't work (nil).
+    static func securityUpdatesOn(_ outputs: [String]) -> Bool? {
+        var on = true
+        for output in outputs {
+            let value = output.trimmingCharacters(in: .whitespacesAndNewlines)
+            if value == "0" { on = false } else if value != "1" && !value.contains("does not exist") { return nil }
+        }
+        return on
     }
     static func xprotectFresh(updated: Date, now: Date = Date()) -> Bool { now.timeIntervalSince(updated) < 60 * 86_400 }
 
@@ -165,7 +176,11 @@ struct SecurityView: View {
     private var summary: String {
         let off = model.checks.filter { !$0.ok && $0.important }.count
         if model.checks.isEmpty { return String(localized: "Kontroluju ochranu Macu…") }
-        if off == 0 && model.untrustedItems.isEmpty { return String(localized: "Ochrana Macu je zapnutá.") }
+        if off == 0 && model.untrustedItems.isEmpty {
+            return model.startupChecked && model.checks.count == SecurityCheck.Kind.allCases.count
+                ? String(localized: "Ochrana Macu je zapnutá.")
+                : String(localized: "Zapnutá je všechna ochrana, kterou šlo zkontrolovat.")
+        }
         return String(localized: "\(model.problems.count) věcí k řešení.")
     }
 

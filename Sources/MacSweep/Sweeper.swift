@@ -89,6 +89,8 @@ final class Sweeper {
 
     /// Categories the script moves to the Trash: they free nothing until it is emptied.
     static let trashing: Set<String> = ["downloads", "device_backups"]
+    /// Categories that start unticked, for new and upgrading users alike: they hold data that can't be downloaded again.
+    static let optIn: Set<String> = ["device_backups"]
 
     enum Phase: Equatable { case idle, running, done(freed: Int64, trashed: Bool), failed(String) }
 
@@ -247,6 +249,7 @@ final class Sweeper {
 
     init() {
         migrateLegacyAgent()
+        untickNewOptInCategories()
         Task { [weak self] in
             while true {
                 try? await Task.sleep(for: .seconds(60))
@@ -287,6 +290,16 @@ final class Sweeper {
             if loaded { _ = try? await ProcessRunner("/bin/launchctl", ["bootout", target]).run() }
             try? FileManager.default.trashItem(at: plist, resultingItemURL: nil)
         }
+    }
+
+    /// Each opt-in category is unticked once; after that the user's choice stands.
+    private func untickNewOptInCategories() {
+        let applied = Set(UserDefaults.standard.stringArray(forKey: "optInApplied") ?? [])
+        let new = Self.optIn.subtracting(applied)
+        guard !new.isEmpty else { return }
+        skipped.formUnion(new)
+        saveSkipped()
+        UserDefaults.standard.set(applied.union(new).sorted(), forKey: "optInApplied")
     }
 
     static func openLog() {

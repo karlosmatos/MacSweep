@@ -22,9 +22,14 @@ struct SecurityTests {
 
     @Test func missingUpdateKeysMeanTheDefaultWhichIsOn() {
         let missing = "The domain/default pair of (/Library/Preferences/com.apple.SoftwareUpdate, ConfigDataInstall) does not exist\n"
-        #expect(SecurityModel.securityUpdatesOn([missing, missing]))
-        #expect(SecurityModel.securityUpdatesOn(["1\n", "1\n"]))
-        #expect(!SecurityModel.securityUpdatesOn(["1\n", "0\n"]))
+        #expect(SecurityModel.securityUpdatesOn([missing, missing]) == true)
+        #expect(SecurityModel.securityUpdatesOn(["1\n", "1\n"]) == true)
+        #expect(SecurityModel.securityUpdatesOn(["1\n", "0\n"]) == false)
+    }
+
+    @Test func failedUpdateCheckIsUnknownNotOn() {
+        #expect(SecurityModel.securityUpdatesOn(["", "1\n"]) == nil)
+        #expect(SecurityModel.securityUpdatesOn(["Operation not permitted\n", "1\n"]) == nil)
     }
 
     @Test func xprotectOlderThan60DaysIsStale() {

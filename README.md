@@ -10,7 +10,7 @@ A menu bar app that keeps a Mac's disk clean and shows what's slowing it down. N
 - Free space at a glance, plus a one-click sweep. Each category (package-manager caches, Docker build cache, app caches, Xcode build data, old simulators and device symbols, Homebrew downloads, old logs, old Downloads, old iPhone and iPad backups, dependencies of idle projects) can be unticked, or expanded to untick single items.
 - Dependencies of idle projects (`node_modules`, Python virtualenvs, Rust `target`) are looked for in your project folders. The common ones (`~/Github`, `~/Developer`, `~/Projects`…) are picked up on first launch; change them under ⋯ › Project Folders.
 - Weekly sweep every Sunday at 10:00, on by default for new installs. It catches up if the Mac was asleep.
-- iPhone and iPad backups that haven't been updated for 90 days, and downloaded iOS updates, go to the Trash.
+- iPhone and iPad backups that haven't been updated for 90 days, and downloaded iOS updates, go to the Trash. This category starts unticked, and archived backups are never touched.
 - Trash size, with a button to empty it.
 - Vitals: CPU temperature and fan, CPU, memory, battery (including which apps drained it since unplugging), network and uptime.
 - Warnings only when something is actually wrong: low disk space, space running out within two weeks at the current pace, a folder that grew 5 GB or more in a day, overheating, CPU busy for over a minute, a Mac left running for weeks, or a macOS protection that is off.
