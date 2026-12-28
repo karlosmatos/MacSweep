@@ -89,3 +89,31 @@ copy.onclick = async () => {
     window.prompt('Copy the Homebrew command', text)
   }
 }
+
+// The latest release from GitHub: version, download size and what changed.
+// The page keeps its built-in values when the API can't be reached (60 requests an hour per visitor).
+async function showRelease() {
+  const response = await fetch(
+    'https://api.github.com/repos/karlosmatos/MacSweep/releases/latest'
+  )
+  if (!response.ok) return
+  const release = await response.json()
+  const version = release.tag_name.replace(/^v/, '')
+  $('#release').textContent = 'MacSweep ' + version
+  const dmg = release.assets.find((asset) => asset.name === 'MacSweep.dmg')
+  if (dmg) $('#size').textContent = (dmg.size / 1e6).toFixed(1) + ' MB'
+  const changes = (release.body || '')
+    .split('\n')
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2).trim())
+  if (!changes.length) return
+  const list = $('#changes-list')
+  for (const change of changes) {
+    const item = document.createElement('li')
+    item.textContent = change
+    list.append(item)
+  }
+  $('#changes-title').textContent = 'What’s new in ' + version
+  $('#changes').hidden = false
+}
+showRelease().catch(() => {})

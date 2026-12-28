@@ -100,6 +100,12 @@
         <path d="M22 4h-4" />
         <circle cx="4" cy="20" r="2" />
       </symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
       <symbol id="i-sun" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="4" />
         <path d="M12 2v2" />
@@ -136,7 +142,7 @@
           </button>
           <a
             class="btn primary"
-            href="https://github.com/karlosmatos/MacSweep/releases/download/v1.0.1/MacSweep-1.0.1.dmg"
+            href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
             ><img src="assets/apple.svg" alt="" />Download</a
           >
         </div>
@@ -147,7 +153,7 @@
         <a
           class="version"
           href="https://github.com/karlosmatos/MacSweep/releases/latest"
-          ><span></span>MacSweep 1.0.1
+          ><span></span><b id="release">MacSweep 1.0.3</b>
           <svg class="icon chevron-right" aria-hidden="true">
             <use href="#i-chevron-right"></use></svg
         ></a>
@@ -159,14 +165,17 @@
         <div class="actions">
           <a
             class="btn primary"
-            href="https://github.com/karlosmatos/MacSweep/releases/download/v1.0.1/MacSweep-1.0.1.dmg"
+            href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
             ><img src="assets/apple.svg" alt="" />Download for Mac</a
           >
           <a class="btn" href="https://github.com/karlosmatos/MacSweep"
             ><img src="assets/github.svg" alt="" />View source</a
           >
         </div>
-        <small>macOS 14+ <b>·</b> 2.4 MB <b>·</b> Signed &amp; notarized</small>
+        <small
+          >macOS 14+ <b>·</b> <span id="size">2.6 MB</span> <b>·</b> Signed &amp;
+          notarized</small
+        >
       </section>
       <section
         id="demo"
@@ -312,13 +321,35 @@
               <svg class="icon calendar-clock" aria-hidden="true">
                 <use href="#i-calendar-clock"></use>
               </svg>
-              <h3>Schedule a weekly sweep</h3>
+              <h3>Sweep every week</h3>
               <p>
-                Set cleanup for Sundays at 10 am. If your Mac is asleep,
+                Cleanup runs on Sundays at 10 am. If your Mac is asleep,
                 MacSweep catches up when it wakes.
               </p>
             </div>
+            <div>
+              <svg class="icon shield-check" aria-hidden="true">
+                <use href="#i-shield-check"></use>
+              </svg>
+              <h3>Check your Mac’s protection</h3>
+              <p>
+                See whether Gatekeeper, FileVault, the firewall and automatic
+                security updates are on, and spot background programs from
+                unknown developers.
+              </p>
+            </div>
           </div>
+        </div>
+      </section>
+      <section class="wrap guide block" id="changes" hidden>
+        <h2 id="changes-title">What’s new</h2>
+        <div>
+          <ul id="changes-list"></ul>
+          <p>
+            <a href="https://github.com/karlosmatos/MacSweep/releases"
+              >All releases</a
+            >
+          </p>
         </div>
       </section>
       <section class="wrap guide block" id="install">
@@ -327,8 +358,8 @@
           <li>
             <h3>Install MacSweep</h3>
             <p>
-              <a href="https://github.com/karlosmatos/MacSweep/releases/latest"
-                >Get the latest DMG</a
+              <a href="https://github.com/karlosmatos/MacSweep/releases/latest/download/MacSweep.dmg"
+                >Download the DMG</a
               >, open it and drag MacSweep to Applications. Launch it and look
               for the icon in your menu bar.
             </p>
@@ -348,7 +379,8 @@
               <div>
                 <a href="https://github.com/tw93/Mole">Mole</a>
                 <p>
-                  Required for Disk Analysis and Apps. With
+                  Needed for Disk Analysis and Apps, which stay hidden without
+                  it. With
                   <a href="https://brew.sh/" class="inline-tool"
                     ><img src="assets/homebrew.png" alt="" />Homebrew</a
                   >
@@ -393,8 +425,9 @@
             </summary>
             <p>
               MacSweep clears the categories you select. Some caches are deleted
-              directly and need to be rebuilt. Old downloads go to the Trash.
-              Review the selection before you start.
+              directly and need to be rebuilt. Old downloads and old iPhone
+              backups go to the Trash; backups are only cleared once you tick
+              them. Review the selection before you start.
             </p>
           </details>
           <details>
@@ -448,6 +481,22 @@
           </details>
           <details>
             <summary>
+              Does MacSweep scan for malware?<svg
+                class="icon chevron-down"
+                aria-hidden="true"
+              >
+                <use href="#i-chevron-down"></use>
+              </svg>
+            </summary>
+            <p>
+              No. macOS already does that with XProtect. MacSweep checks that
+              XProtect and the other built-in protections are on and up to
+              date, and flags background programs that aren’t signed by an
+              identified developer.
+            </p>
+          </details>
+          <details>
+            <summary>
               Which languages are supported?<svg
                 class="icon chevron-down"
                 aria-hidden="true"
@@ -470,8 +519,8 @@
               </svg>
             </summary>
             <p>
-              The app is signed and notarized. Sparkle handles updates. You can
-              also download new versions from
+              Automatically. MacSweep checks for updates daily and installs
+              them in the background. You can also download new versions from
               <a
                 class="inline-tool"
                 href="https://github.com/karlosmatos/MacSweep/releases"

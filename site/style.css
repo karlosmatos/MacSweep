@@ -866,3 +866,18 @@ footer .brand {
 .dark .inline-tool img[src$='github.svg'] {
   filter: brightness(0) invert(1);
 }
+.version b {
+  font-weight: inherit;
+}
+#changes ul {
+  padding-left: 22px;
+}
+#changes li + li {
+  margin-top: 10px;
+}
+#changes p {
+  margin-top: 24px;
+}
+#changes[hidden] {
+  display: none;
+}
