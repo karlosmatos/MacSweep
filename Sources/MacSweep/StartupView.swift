@@ -1,9 +1,9 @@
 import AppKit
+import Security
 import SwiftUI
 
 /// Everything that starts on its own: login items, background agents (user-switchable via launchctl)
-/// and privileged helpers (read-only). Data comes from System Events and the Background Task
-/// Management database (`sfltool dumpbtm`, readable without admin rights).
+/// and system daemons (read-only). Data comes from System Events and the launchd plist folders.
 struct StartupItem: Identifiable, Equatable {
     enum Kind { case loginItem, helper, agent, daemon }
 
@@ -14,14 +14,12 @@ struct StartupItem: Identifiable, Equatable {
     let appPath: String?
     let plistPath: String?
     var enabled: Bool
-    /// Apple Team ID of the signing developer, from BTM; login items from System Events have none.
+    /// Apple Team ID of the signing developer ("Apple" for Apple's own); login items from System Events have none.
     var teamID: String? = nil
 
     var switchable: Bool { kind == .loginItem || kind == .agent }
     /// Runs in the background but isn't signed by an identified developer: a script, or adware's usual hiding place.
     var unknownDeveloper: Bool { kind != .loginItem && teamID == nil }
-    /// BTM keeps records of agents whose plist was deleted; those no longer start.
-    var stillInstalled: Bool { plistPath.map { FileManager.default.fileExists(atPath: $0) } ?? true }
     /// launchctl label for BTM items.
     var label: String { String(id.dropFirst(4)) }
 }
@@ -42,8 +40,6 @@ final class StartupModel {
     func load() async {
         loading = true
         defer { loading = false }
-        async let btm = ProcessRunner.output("/usr/bin/sfltool", ["dumpbtm"])
-        async let disabled = ProcessRunner.output("/bin/launchctl", ["print-disabled", "gui/\(Self.uid)"])
         // One "name<TAB>path" line per item, so names with commas or quotes parse correctly.
         async let logins = ProcessRunner.output("/usr/bin/osascript", [
             "-e", "set out to \"\"",
@@ -51,11 +47,11 @@ final class StartupModel {
             "-e", "set out to out & (name of i) & tab & (path of i) & linefeed",
             "-e", "end repeat",
             "-e", "return out"])
-        let (btmText, disabledText, loginText) = (try? await btm, try? await disabled, try? await logins)
+        let loginText = try? await logins
 
         var result: [StartupItem] = []
         result += Self.loginItems(from: loginText ?? "")
-        result += Self.btmItems(from: btmText ?? "", disabled: Self.disabledLabels(from: disabledText ?? "")).filter(\.stillInstalled)
+        result += await Self.launchdItems()
         items = result
         if loginText == nil || loginText?.contains("execution error") == true {
             error = String(localized: "Položky po přihlášení nejde načíst. Povol MacSweep ovládání System Events v Nastavení, Soukromí, Automatizace.")
@@ -115,7 +111,7 @@ final class StartupModel {
         _ = try? await ProcessRunner.output("/usr/bin/osascript", args)
     }
 
-    // MARK: Agents and helpers (BTM + launchctl)
+    // MARK: Agents and daemons (launchd plists + launchctl)
 
     static func disabledLabels(from text: String) -> Set<String> {
         // "com.valvesoftware.steamclean" => disabled
@@ -125,73 +121,60 @@ final class StartupModel {
         })
     }
 
-    static func btmItems(from text: String, disabled: Set<String>) -> [StartupItem] {
-        var records: [(uid: String, fields: [String: String])] = []
-        var uid = ""
-        var current: [String: String]?
-        for line in text.components(separatedBy: "\n") {
-            if line.contains("Records for UID") {
-                // The group's last record belongs to the group that is ending.
-                if let finished = current { records.append((uid, finished)) }
-                current = nil
-                uid = line.components(separatedBy: "UID ").last?.components(separatedBy: " ").first ?? ""
-            } else if line.trimmingCharacters(in: .whitespaces).range(of: #"^#\d+:$"#, options: .regularExpression) != nil {
-                if let current { records.append((uid, current)) }
-                current = [:]
-            } else if let colon = line.firstIndex(of: ":"), current != nil {
-                let key = line[..<colon].trimmingCharacters(in: .whitespaces)
-                let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-                if current?[key] == nil { current?[key] = value }
-            }
-        }
-        if let current { records.append((uid, current)) }
-
-        let appURLs = Dictionary(records.compactMap { r -> (String, String)? in
-            guard let id = r.fields["Identifier"], let url = r.fields["URL"], url.hasSuffix(".app") else { return nil }
-            return (id, url)
-        }, uniquingKeysWith: { a, _ in a })
-
+    /// launchd jobs from the plist folders. `sfltool dumpbtm` would also list helpers that apps register
+    /// themselves, but it asks for an admin password (Touch ID) every time, so it isn't used.
+    static func launchdItems() async -> [StartupItem] {
+        let disabled = disabledLabels(from: (try? await ProcessRunner.output("/bin/launchctl", ["print-disabled", "gui/\(uid)"])) ?? "")
+        let folders: [(String, StartupItem.Kind)] = [
+            (home + "/Library/LaunchAgents", .agent), ("/Library/LaunchAgents", .agent), ("/Library/LaunchDaemons", .daemon),
+        ]
         var items: [StartupItem] = []
         var seen = Set<String>()
-        for record in records {
-            let f = record.fields
-            guard let type = f["Type"], let identifier = f["Identifier"], let rawURL = f["URL"], rawURL != "(null)" else { continue }
-            let label = identifier.replacingOccurrences(of: #"^\d+\."#, with: "", options: .regularExpression)
-            let parentApp = f["Parent Identifier"].flatMap { appURLs[$0] }
-            let path: String
-            if rawURL.hasPrefix("/") {
-                path = rawURL.replacingOccurrences(of: "/Users/\(record.uid)", with: home)
-            } else if let parentApp {
-                path = parentApp + "/" + rawURL
-            } else { continue }
-            guard FileManager.default.fileExists(atPath: path), seen.insert(label).inserted else { continue }
-
-            let kind: StartupItem.Kind
-            if type.hasPrefix("legacy daemon") || type.hasPrefix("daemon") { kind = .daemon }
-            else if record.uid != String(Self.uid) { continue }
-            else if type.hasPrefix("legacy agent") || type.hasPrefix("agent") { kind = .agent }
-            else if type.hasPrefix("login item") { kind = .helper }
-            else { continue }
-
-            let developer = f["Developer Name"].flatMap { $0 == "(null)" ? nil : $0 }
-            let team = f["Team Identifier"].flatMap { $0 == "(null)" || $0.isEmpty ? nil : $0 }
-            let name = friendlyName(label: label, btmName: f["Name"] ?? label, parentApp: parentApp)
-            items.append(StartupItem(
-                id: "btm:" + label, kind: kind, name: name,
-                detail: [developer, label].compactMap { $0 }.joined(separator: ", "),
-                appPath: parentApp, plistPath: path.hasSuffix(".plist") ? path : nil,
-                enabled: !disabled.contains(label) && !(f["Disposition"] ?? "").hasPrefix("[disabled"), teamID: team))
+        for (folder, kind) in folders {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+            for name in names.sorted() where name.hasSuffix(".plist") {
+                let path = folder + "/" + name
+                guard let data = FileManager.default.contents(atPath: path),
+                      let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
+                      let item = launchdItem(plist: plist, path: path, kind: kind, disabled: disabled, teamID: signingTeam),
+                      seen.insert(item.label).inserted else { continue }
+                items.append(item)
+            }
         }
         return items
     }
 
-    private static func friendlyName(label: String, btmName: String, parentApp: String?) -> String {
-        let executableLike = ["bash", "sh", "python3", "node"].contains(btmName) || btmName.contains(".")
-        if let parentApp {
-            let app = FileManager.default.displayName(atPath: parentApp).replacingOccurrences(of: ".app", with: "")
-            return btmName == app || executableLike ? app : btmName
+    /// Programs that run a script: their own signature says nothing about the script.
+    private static let interpreters: Set<String> = [
+        "sh", "bash", "zsh", "env", "python", "python3", "node", "bun", "deno", "ruby", "perl", "osascript",
+    ]
+
+    static func launchdItem(plist: [String: Any], path: String, kind: StartupItem.Kind, disabled: Set<String>,
+                            teamID: (String) -> String?) -> StartupItem? {
+        guard let label = plist["Label"] as? String else { return nil }
+        let arguments = plist["ProgramArguments"] as? [String] ?? []
+        guard let executable = plist["Program"] as? String ?? arguments.first else { return nil }
+        let runsScript = interpreters.contains((executable as NSString).lastPathComponent) && arguments.count > 1
+        let appPath = executable.range(of: ".app/").map { String(executable[..<$0.lowerBound]) + ".app" }
+        let name = appPath.map { FileManager.default.displayName(atPath: $0).replacingOccurrences(of: ".app", with: "") } ?? label
+        let off = disabled.contains(label) || plist["Disabled"] as? Bool == true
+        return StartupItem(id: "job:" + label, kind: kind, name: name, detail: label, appPath: appPath, plistPath: path,
+                           enabled: !off, teamID: runsScript ? nil : teamID(executable))
+    }
+
+    /// Team ID of a signed program, "Apple" for Apple's own; nil when unsigned or signed ad hoc.
+    nonisolated static func signingTeam(_ path: String) -> String? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return nil }
+        var apple: SecRequirement?
+        if SecRequirementCreateWithString("anchor apple" as CFString, [], &apple) == errSecSuccess,
+           SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateExecutable | kSecCSDoNotValidateResources), apple) == errSecSuccess {
+            return "Apple"
         }
-        return executableLike ? label : btmName
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let info = info as? [String: Any] else { return nil }
+        return info[kSecCodeInfoTeamIdentifier as String] as? String
     }
 
     func setAgent(_ item: StartupItem, enabled: Bool) async {

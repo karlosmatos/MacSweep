@@ -48,7 +48,7 @@ final class Advisor {
     func runFullAudit(monitor: SystemMonitor) {
         let prompt = engine?.explores == false
             ? "Udělej kompletní audit mého Macu z dat od MacSweep: disk, aplikace, které nepoužívám, a co se spouští po startu."
-            : "Udělej kompletní audit mého Macu: disk (mo analyze --json, mo clean --dry-run, mo purge --dry-run), aplikace, které nepoužívám, a co se spouští po startu (sfltool dumpbtm)."
+            : "Udělej kompletní audit mého Macu: disk (mo analyze --json, mo clean --dry-run, mo purge --dry-run), aplikace, které nepoužívám, a co se spouští po startu (ls ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons)."
         send(prompt, display: String(localized: "Projdi celý Mac."), monitor: monitor)
     }
 

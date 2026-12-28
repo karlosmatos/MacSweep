@@ -10,8 +10,7 @@ enum AdvisorSummary {
         let security = SecurityModel.shared
         if sweeper.lastScan == nil { await sweeper.scanAndWait() }
         if security.checks.isEmpty { await security.load() }
-        let btm = (try? await ProcessRunner.output("/usr/bin/sfltool", ["dumpbtm"])) ?? ""
-        let background = StartupModel.btmItems(from: btm, disabled: [])
+        let background = await StartupModel.launchdItems()
         let folders = await FolderGrowth.latestSizes()
 
         var lines: [String] = []
