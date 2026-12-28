@@ -168,12 +168,12 @@ final class StartupModel {
         guard let label = plist["Label"] as? String else { return nil }
         let arguments = plist["ProgramArguments"] as? [String] ?? []
         guard let executable = plist["Program"] as? String ?? arguments.first else { return nil }
-        let program = (executable as NSString).lastPathComponent
+        let program = ((executable as NSString).resolvingSymlinksInPath as NSString).lastPathComponent.lowercased()
         let runsScript = arguments.count > 1 && interpreters.contains { program.hasPrefix($0) }
         let team = runsScript ? nil : teamID(executable)
-        // Apple's own jobs live in /System/Library, not in these folders: here an Apple tool (sh, curl,
+        // Apple's own jobs live in /System/Library, not in these folders: here an Apple program (sh, curl,
         // osascript…) runs whatever someone else told it to.
-        let systemTool = team == "Apple" && !executable.contains(".app/")
+        let systemTool = team == "Apple"
         let appPath = executable.range(of: ".app/").map { String(executable[..<$0.lowerBound]) + ".app" }
         let name = appPath.map { FileManager.default.displayName(atPath: $0).replacingOccurrences(of: ".app", with: "") } ?? label
         let off = disabled.contains(label) || plist["Disabled"] as? Bool == true
@@ -181,19 +181,22 @@ final class StartupModel {
                            enabled: !off, teamID: systemTool ? nil : team)
     }
 
-    /// Team ID of a program with a valid Apple-issued signature, "Apple" for Apple's own; nil when unsigned,
-    /// signed ad hoc or altered. The executable is checked too, so a modified binary loses its team.
+    /// Team ID of a program signed with Developer ID or from the Mac App Store, "Apple" for Apple's own;
+    /// nil when unsigned, signed ad hoc or with a free development certificate, or altered. Every
+    /// architecture and the executable itself are checked. Revocation isn't: it needs the network.
     nonisolated static func signingTeam(_ path: String) -> String? {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return nil }
-        var apple: SecRequirement?
-        if SecRequirementCreateWithString("anchor apple" as CFString, [], &apple) == errSecSuccess,
-           SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), apple) == errSecSuccess {
-            return "Apple"
+        let flags = SecCSFlags(rawValue: kSecCSDoNotValidateResources | kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        func satisfies(_ requirement: String) -> Bool {
+            var compiled: SecRequirement?
+            return SecRequirementCreateWithString(requirement as CFString, [], &compiled) == errSecSuccess
+                && SecStaticCodeCheckValidity(code, flags, compiled) == errSecSuccess
         }
-        var issued: SecRequirement?
-        guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &issued) == errSecSuccess,
-              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), issued) == errSecSuccess
+        if satisfies("anchor apple") { return "Apple" }
+        // Developer ID (leaf 6.1.13 under intermediate 6.2.6) or Mac App Store (leaf 6.1.9).
+        guard satisfies("anchor apple generic and (certificate leaf[field.1.2.840.113635.100.6.1.9] or "
+            + "(certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13]))")
         else { return nil }
         var info: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
