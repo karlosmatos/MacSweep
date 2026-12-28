@@ -22,6 +22,7 @@
     <key>SUPublicEDKey</key>
     <string>xYbbRiatDPiwgJzgOhmgDozP4vySIBe9tCtlvp3qNwQ=</string>
     <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>MacSweep čte a vypíná položky, které se spouštějí po přihlášení.</string>
 </dict>
