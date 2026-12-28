@@ -10,7 +10,8 @@ struct AdvisorEngineTests {
         #expect(call.arguments.starts(with: ["exec", "--sandbox", "read-only"]))
         // config.toml can add MCP servers, which run outside the sandbox.
         #expect(call.arguments.contains("--ignore-user-config"))
-        #expect(call.arguments.last == "S\n\nP")
+        #expect(call.arguments.last == "-")
+        #expect(call.stdin == "S\n\nP")
         #expect(call.replyFile == work.appendingPathComponent("codex-reply.txt"))
     }
 
@@ -22,6 +23,8 @@ struct AdvisorEngineTests {
         #expect(args[args.firstIndex(of: "-e")! + 1] == "none")
         #expect(!args.contains("--yolo") && !args.contains("yolo"))
         #expect(call.directory == work.appendingPathComponent("gemini"))
+        #expect(call.stdin == "S\n\nP")
+        #expect(!args.contains { $0.contains("P") && $0.count > 40 })
     }
 
     @Test func geminiPolicyAllowsOnlyReadCommands() {
@@ -59,6 +62,12 @@ struct AdvisorEngineTests {
         #expect(AdvisorEngine.gemini.reply(output: geminiError, status: 41, replyFile: nil) == .init(text: "No auth"))
         #expect(AdvisorEngine.opencode.reply(output: "Rada\n", status: 0, replyFile: nil) == .init(text: "Rada"))
         #expect(AdvisorEngine.custom.reply(output: "zsh: command not found: ollama", status: 127, replyFile: nil) == nil)
+    }
+
+    @Test func readsMajorVersion() {
+        #expect(AdvisorEngine.majorVersion("2.5.1\n") == 2)
+        #expect(AdvisorEngine.majorVersion("opencode 1.0.207") == 1)
+        #expect(AdvisorEngine.majorVersion("") == nil)
     }
 
     @MainActor

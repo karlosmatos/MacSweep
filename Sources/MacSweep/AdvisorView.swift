@@ -71,7 +71,17 @@ final class Advisor {
     }
 
     private func ask(_ engine: AdvisorEngine, executable: String, prompt: String, monitor: SystemMonitor) async -> String {
-        AdvisorEngine.prepare(Self.workDirectory)
+        do {
+            try AdvisorEngine.prepare(Self.workDirectory)
+        } catch {
+            return String(localized: "\(engine.name) nejde spustit: \(error.localizedDescription)")
+        }
+        if engine == .opencode {
+            let major = await AdvisorEngine.installedMajorVersion(executable)
+            guard let major, major >= AdvisorEngine.openCodeMinimumMajor else {
+                return String(localized: "OpenCode je potřeba ve verzi 2 nebo novější, starší by nedodržel zákaz spouštět příkazy. Aktualizuj ho (brew upgrade opencode) nebo vyber jiný nástroj.")
+            }
+        }
         // Claude keeps the conversation itself; the others get it back with each question, plus the summary.
         var fullPrompt = prompt
         if engine != .claude {

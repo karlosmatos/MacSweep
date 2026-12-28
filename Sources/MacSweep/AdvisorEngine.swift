@@ -82,22 +82,25 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
             if let session { args += ["--resume", session] }
             args += ["--allowedTools"] + Self.claudeTools
             return Invocation(executable: executable, arguments: args, stdin: prompt)
+        // The prompt goes on stdin wherever the tool reads it there: arguments are visible in `ps`.
         case .codex:
             // The user's config.toml is skipped: its MCP servers would run outside the sandbox.
             let reply = workDirectory.appendingPathComponent("codex-reply.txt")
             return Invocation(executable: executable, arguments: [
                 "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
-                "--ignore-rules", "--color", "never", "-o", reply.path, combined,
-            ], directory: URL(fileURLWithPath: Self.home), replyFile: reply)
+                "--ignore-rules", "--color", "never", "-o", reply.path, "-",
+            ], stdin: combined, directory: URL(fileURLWithPath: Self.home), replyFile: reply)
         case .gemini:
             // Runs in an empty folder of MacSweep's, trusted so Gemini loads its own settings and .env.
             return Invocation(executable: executable, arguments: [
-                "-p", combined, "-o", "json", "--skip-trust", "--approval-mode", "default",
+                // -p is appended to stdin, so it only points there.
+                "-p", "Odpověz na zadání výše.", "-o", "json", "--skip-trust", "--approval-mode", "default",
                 "--policy", workDirectory.appendingPathComponent("gemini-policy.toml").path,
                 "--allowed-mcp-server-names", "macsweep-none", "-e", "none",
-            ], directory: workDirectory.appendingPathComponent("gemini"))
+            ], stdin: combined, directory: workDirectory.appendingPathComponent("gemini"))
         case .opencode:
             // The folder's opencode.json denies every tool: OpenCode answers from the summary in the prompt.
+            // Reading the prompt from stdin isn't documented for `opencode run`, so it stays an argument.
             return Invocation(executable: executable, arguments: ["run", combined], directory: workDirectory.appendingPathComponent("opencode"))
         case .custom:
             return Invocation(executable: executable, arguments: ["-lc", Self.customCommand], stdin: combined)
@@ -106,13 +109,32 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
 
     private static let claudeTools = ["Read", "Glob", "Grep"] + readCommands.map { "Bash(\($0):*)" }
 
-    /// Writes the files the invocations point to.
-    static func prepare(_ workDirectory: URL) {
+    /// Writes the files the invocations point to. Throws rather than run an engine without its restrictions.
+    static func prepare(_ workDirectory: URL) throws {
         let files = FileManager.default
-        try? files.createDirectory(at: workDirectory.appendingPathComponent("gemini"), withIntermediateDirectories: true)
-        try? files.createDirectory(at: workDirectory.appendingPathComponent("opencode"), withIntermediateDirectories: true)
-        try? geminiPolicy.write(to: workDirectory.appendingPathComponent("gemini-policy.toml"), atomically: true, encoding: .utf8)
-        try? openCodeConfig.write(to: workDirectory.appendingPathComponent("opencode/opencode.json"), atomically: true, encoding: .utf8)
+        try files.createDirectory(at: workDirectory.appendingPathComponent("gemini"), withIntermediateDirectories: true)
+        try files.createDirectory(at: workDirectory.appendingPathComponent("opencode"), withIntermediateDirectories: true)
+        try geminiPolicy.write(to: workDirectory.appendingPathComponent("gemini-policy.toml"), atomically: true, encoding: .utf8)
+        try openCodeConfig.write(to: workDirectory.appendingPathComponent("opencode/opencode.json"), atomically: true, encoding: .utf8)
+    }
+
+    /// OpenCode before 2.0 reads permissions from another key and ignores this one, which would leave
+    /// its shell and edit tools allowed; so it only runs from 2.0 on.
+    static let openCodeMinimumMajor = 2
+
+    /// Major version from `--version` output such as "2.5.1" or "opencode 2.5.1".
+    static func majorVersion(_ output: String) -> Int? {
+        guard let match = output.firstMatch(of: #/(\d+)\.\d+/#) else { return nil }
+        return Int(match.1)
+    }
+
+    /// Runs `--version`, giving up after 10 seconds (OpenCode 1.0 can hang on it).
+    static func installedMajorVersion(_ executable: String) async -> Int? {
+        let runner = ProcessRunner(executable, ["--version"])
+        let timeout = Task { try? await Task.sleep(for: .seconds(10)); runner.cancel() }
+        defer { timeout.cancel() }
+        guard let result = try? await runner.run(), result.status == 0 else { return nil }
+        return majorVersion(result.output)
     }
 
     /// Gemini matches each part of a chained command, and redirection or substitution needs approval,

@@ -332,3 +332,4 @@
 "Zeptat se v prohlížeči" = "Ask in the browser";
 "Zkopírovat a otevřít %@" = "Copy and open %@";
 "Změnit vlastní příkaz…" = "Change custom command…";
+"OpenCode je potřeba ve verzi 2 nebo novější, starší by nedodržel zákaz spouštět příkazy. Aktualizuj ho (brew upgrade opencode) nebo vyber jiný nástroj." = "OpenCode 2 or later is needed: older versions would not respect the ban on running commands. Update it (brew upgrade opencode) or pick another tool.";
