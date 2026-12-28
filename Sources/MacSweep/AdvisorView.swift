@@ -1,7 +1,8 @@
+import AppKit
 import SwiftUI
 
-/// Read-only Claude Code session that inspects the Mac and recommends cleanup.
-/// Each recommendation ends with a tag that becomes a button into the right MacSweep section.
+/// Read-only AI session that inspects the Mac and recommends cleanup, through whichever CLI is installed
+/// (see AdvisorEngine). Each recommendation ends with a tag that becomes a button into the right MacSweep section.
 @MainActor
 @Observable
 final class Advisor {
@@ -15,63 +16,101 @@ final class Advisor {
     var messages: [Message] = []
     var busy = false
     var startedAt: Date?
+    /// Which tool answers; switching starts a new conversation.
+    var engine: AdvisorEngine? = AdvisorEngine.selected {
+        didSet { AdvisorEngine.selected = engine; if oldValue != engine { reset() } }
+    }
     private var sessionID: String?
     private var runner: ProcessRunner?
 
-    /// The amount Claude writes for performance advice instead of a size, in the UI language.
+    private static let workDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("MacSweep/advisor")
+
+    /// The amount the AI writes for performance advice instead of a size, in the UI language.
     static let performanceTag = String(localized: "výkon")
 
-    private static var systemPrompt: String { """
-    Jsi poradce pro úklid a výkon macOS uvnitř aplikace MacSweep. \(String(localized: "Odpovídej česky a stručně, bez tabulek a nadpisů."))
-    Máš jen nástroje ke čtení: mo status/analyze/clean --dry-run/purge --dry-run/uninstall --list/--dry-run, du, ls, Read, Glob, Grep.
-    Nikdy nic nemaž. Najdi největší a nejbezpečnější úspory místa a vysvětli rizika. U výkonu komentuj RAM, swap, CPU, procesy a spouštěné položky.
-    Formát: jedna úvodní věta, pak každé doporučení na samostatném řádku ve tvaru
-    "- <velikost nebo '\(performanceTag)'> | <co a proč, max 2 krátké věty> [[cil]]"
-    kde cil je jedno z: uklid (cache a staré soubory, tlačítko Uvolnit v menu baru), analyza (konkrétní složky),
-    aplikace (odinstalace), spousteni (položky po startu a na pozadí). Seřaď podle uvolněného místa.
-    Na konec můžeš přidat jednu větu o tom, co jsi nemohl zkontrolovat.
-    """ }
-
-    private static let allowedTools = [
-        "Read", "Glob", "Grep", "Bash(du:*)", "Bash(ls:*)",
-        "Bash(mo status:*)", "Bash(mo analyze:*)", "Bash(mo clean --dry-run:*)", "Bash(mo purge --dry-run:*)",
-        "Bash(mo installer --dry-run:*)", "Bash(mo slim --dry-run:*)", "Bash(mo uninstall --list:*)",
-        "Bash(mo uninstall --dry-run:*)", "Bash(docker system df:*)", "Bash(brew list:*)", "Bash(sfltool dumpbtm:*)",
-    ]
-
-    func runFullAudit() {
-        send("Udělej kompletní audit mého Macu: disk (mo analyze --json, mo clean --dry-run, mo purge --dry-run), aplikace, které nepoužívám, a co se spouští po startu (sfltool dumpbtm).",
-             display: String(localized: "Projdi celý Mac."))
+    private static func systemPrompt(explores: Bool) -> String {
+        let access = explores
+            ? "Smíš jen číst. Příkazy spouštěj jen tyto: \(AdvisorEngine.readCommands.joined(separator: ", ")); soubory jen čti."
+            : "Na Mac nevidíš a nic nespouštěj. Vycházej z dat, která posbíral MacSweep a jsou pod otázkou."
+        return """
+        Jsi poradce pro úklid a výkon macOS uvnitř aplikace MacSweep. \(String(localized: "Odpovídej česky a stručně, bez tabulek a nadpisů."))
+        \(access)
+        Nikdy nic nemaž ani neměň. Najdi největší a nejbezpečnější úspory místa a vysvětli rizika. U výkonu komentuj RAM, swap, CPU, procesy a spouštěné položky.
+        Formát: jedna úvodní věta, pak každé doporučení na samostatném řádku ve tvaru
+        "- <velikost nebo '\(performanceTag)'> | <co a proč, max 2 krátké věty> [[cil]]"
+        kde cil je jedno z: uklid (cache a staré soubory, tlačítko Uvolnit v menu baru), analyza (konkrétní složky),
+        aplikace (odinstalace), spousteni (položky po startu a na pozadí). Seřaď podle uvolněného místa.
+        Na konec můžeš přidat jednu větu o tom, co jsi nemohl zkontrolovat.
+        """
     }
 
-    func send(_ prompt: String, display: String? = nil) {
-        guard let claude = Shell.claude else {
-            messages.append(Message(fromUser: false, text: String(localized: "Nenašel jsem příkaz `claude` (~/.local/bin/claude). Poradce ho potřebuje.")))
+    func runFullAudit(monitor: SystemMonitor) {
+        let prompt = engine?.explores == false
+            ? "Udělej kompletní audit mého Macu z dat od MacSweep: disk, aplikace, které nepoužívám, a co se spouští po startu."
+            : "Udělej kompletní audit mého Macu: disk (mo analyze --json, mo clean --dry-run, mo purge --dry-run), aplikace, které nepoužívám, a co se spouští po startu (sfltool dumpbtm)."
+        send(prompt, display: String(localized: "Projdi celý Mac."), monitor: monitor)
+    }
+
+    func send(_ prompt: String, display: String? = nil, monitor: SystemMonitor) {
+        guard let engine, let executable = engine.executable else {
+            messages.append(Message(fromUser: false, text: String(localized: "Není nainstalovaný žádný AI nástroj. Zeptej se v ChatGPT nebo jiném chatu tlačítkem níže.")))
             return
         }
         guard !busy else { return }
         messages.append(Message(fromUser: true, text: display ?? prompt))
         busy = true
         startedAt = Date()
-        // --strict-mcp-config without --mcp-config skips the user's MCP servers: faster and cheaper.
-        var args = ["-p", "--output-format", "json", "--strict-mcp-config", "--append-system-prompt", Self.systemPrompt]
-        if let sessionID { args += ["--resume", sessionID] }
-        args += ["--allowedTools"] + Self.allowedTools
-        let runner = ProcessRunner(claude, args)
-        self.runner = runner
         Task {
-            let reply: String
-            do {
-                let (output, status) = try await runner.run(stdin: prompt)
-                reply = parse(output, status: status)
-            } catch {
-                reply = String(localized: "Claude nejde spustit: \(error.localizedDescription)")
-            }
+            let reply = await ask(engine, executable: executable, prompt: prompt, monitor: monitor)
             let seconds = startedAt.map { Int(Date().timeIntervalSince($0)) }
             messages.append(Message(fromUser: false, text: reply, seconds: seconds))
             busy = false
             startedAt = nil
         }
+    }
+
+    private func ask(_ engine: AdvisorEngine, executable: String, prompt: String, monitor: SystemMonitor) async -> String {
+        do {
+            try AdvisorEngine.prepare(Self.workDirectory)
+        } catch {
+            return String(localized: "\(engine.name) nejde spustit: \(error.localizedDescription)")
+        }
+        if engine == .opencode {
+            let major = await AdvisorEngine.installedMajorVersion(executable)
+            guard let major, major >= AdvisorEngine.openCodeMinimumMajor else {
+                return String(localized: "OpenCode je potřeba ve verzi 2 nebo novější, starší by nedodržel zákaz spouštět příkazy. Aktualizuj ho (brew upgrade opencode) nebo vyber jiný nástroj.")
+            }
+        }
+        // Claude keeps the conversation itself; the others get it back with each question, plus the summary.
+        var fullPrompt = prompt
+        if engine != .claude {
+            let summary = await AdvisorSummary.build(monitor: monitor)
+            fullPrompt = transcript() + prompt + "\n\nData z MacSweep:\n" + summary
+        }
+        let call = engine.invocation(executable: executable, system: Self.systemPrompt(explores: engine.explores),
+                                     prompt: fullPrompt, session: sessionID, workDirectory: Self.workDirectory)
+        if let file = call.replyFile { try? FileManager.default.removeItem(at: file) }
+        let runner = ProcessRunner(call.executable, call.arguments, cwd: call.directory)
+        self.runner = runner
+        do {
+            let (output, status) = try await runner.run(stdin: call.stdin)
+            let replyText = call.replyFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            if let reply = engine.reply(output: output, status: status, replyFile: replyText) {
+                if let session = reply.session { sessionID = session }
+                return reply.text.isEmpty ? String(localized: "(prázdná odpověď)") : reply.text
+            }
+            return status == 15 ? String(localized: "Zastaveno.") : String(localized: "Neočekávaná odpověď (kód \(status)):\n\(output)")
+        } catch {
+            return String(localized: "\(engine.name) nejde spustit: \(error.localizedDescription)")
+        }
+    }
+
+    /// Earlier questions and answers of this conversation, last six messages, for engines without sessions.
+    private func transcript() -> String {
+        let earlier = messages.dropLast().suffix(6)
+        guard !earlier.isEmpty else { return "" }
+        return "Předchozí konverzace:\n" + earlier.map { ($0.fromUser ? "Uživatel: " : "Poradce: ") + $0.text }.joined(separator: "\n") + "\n\nNová otázka: "
     }
 
     func cancel() { runner?.cancel() }
@@ -80,22 +119,40 @@ final class Advisor {
         messages = []
         sessionID = nil
     }
+}
 
-    private func parse(_ output: String, status: Int32) -> String {
-        struct Result: Decodable { let result: String?; let sessionId: String?; let isError: Bool? }
-        guard let start = output.firstIndex(of: "{"),
-              let result = try? snakeDecoder.decode(Result.self, from: Data(output[start...].utf8)) else {
-            return status == 15 ? String(localized: "Zastaveno.") : String(localized: "Neočekávaná odpověď (kód \(status)):\n\(output)")
+/// Chats in the browser, for people without an AI tool in the terminal.
+enum WebChat: String, CaseIterable, Identifiable {
+    case chatgpt, gemini, claude
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .chatgpt: "ChatGPT"
+        case .gemini: "Gemini"
+        case .claude: "Claude"
         }
-        if let id = result.sessionId { sessionID = id }
-        return result.result ?? String(localized: "(prázdná odpověď)")
+    }
+    var url: URL {
+        switch self {
+        case .chatgpt: URL(string: "https://chatgpt.com/")!
+        case .gemini: URL(string: "https://gemini.google.com/app")!
+        case .claude: URL(string: "https://claude.ai/new")!
+        }
     }
 }
 
 struct AdvisorView: View {
     @Environment(Advisor.self) private var advisor
     @Environment(AppState.self) private var state
+    @Environment(SystemMonitor.self) private var monitor
     @State private var input = ""
+    @State private var webQuestion: WebQuestion?
+    @State private var editingCommand = false
+
+    struct WebQuestion: Identifiable {
+        let id = UUID()
+        let text: String
+    }
 
     private let suggestions = [
         String(localized: "Co zabírá místo v ~/Library?"),
@@ -103,32 +160,87 @@ struct AdvisorView: View {
         String(localized: "Které aplikace skoro nepoužívám?"),
     ]
 
+    private static let auditQuestion = String(localized: "Projdi celý Mac a poraď, co bezpečně uvolnit nebo vypnout.")
+
     var body: some View {
         VStack(spacing: 0) {
             if advisor.messages.isEmpty { emptyState } else { conversation }
             composer
+        }
+        .sheet(item: $webQuestion) { question in
+            WebAskSheet(question: question.text)
+        }
+        .sheet(isPresented: $editingCommand) {
+            CustomCommandSheet { advisor.engine = .custom }
         }
     }
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Zeptej se na svůj Mac").font(.system(size: 22, weight: .semibold))
-            Text("Claude projde disk, aplikace a procesy. Jen čte, nic nemaže. Každé doporučení má tlačítko, které otevře správné místo v MacSweep.")
-                .foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
-            HStack(spacing: 12) {
-                Button("Projít celý Mac") { advisor.runFullAudit() }
-                    .buttonStyle(PrimaryButtonStyle()).fixedSize()
-                Text("Trvá 1 až 3 minuty.").font(.caption).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                ForEach(suggestions, id: \.self) { text in
-                    Button(text) { advisor.send(text) }.buttonStyle(SecondaryButtonStyle())
+            if let engine = advisor.engine {
+                Text(engine.explores
+                     ? String(localized: "\(engine.name) projde disk, aplikace a procesy. Jen čte, nic nemaže. Každé doporučení má tlačítko, které otevře správné místo v MacSweep.")
+                     : String(localized: "\(engine.name) dostane souhrn, který posbírá MacSweep, a poradí z něj. Nic na Macu nespouští."))
+                    .foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
+                enginePicker
+                HStack(spacing: 12) {
+                    Button("Projít celý Mac") { advisor.runFullAudit(monitor: monitor) }
+                        .buttonStyle(PrimaryButtonStyle()).fixedSize()
+                    Text("Trvá 1 až 3 minuty.").font(.caption).foregroundStyle(.secondary)
                 }
+                HStack(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { text in
+                        Button(text) { advisor.send(text, monitor: monitor) }.buttonStyle(SecondaryButtonStyle())
+                    }
+                }
+                .padding(.top, 4)
+                webButtons(primary: false).padding(.top, 10)
+            } else {
+                Text("MacSweep posbírá souhrn o disku, aplikacích a spouštěných položkách, zkopíruje ho a otevře chat v prohlížeči. Stačí ho tam vložit.")
+                    .foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
+                webButtons(primary: true)
+                Button("Používám AI v Terminálu…") { editingCommand = true }
+                    .buttonStyle(PressableStyle()).font(.caption).foregroundStyle(.secondary)
             }
-            .padding(.top, 4)
         }
         .padding(.horizontal, 56)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// Installed tools, plus a command of the user's own.
+    private var enginePicker: some View {
+        Menu {
+            ForEach(AdvisorEngine.installed.filter { $0 != .custom }) { engine in
+                Button(engine.name) { advisor.engine = engine }
+            }
+            Divider()
+            Button(AdvisorEngine.customCommand.isEmpty ? String(localized: "Vlastní příkaz…") : String(localized: "Vlastní příkaz: \(AdvisorEngine.customCommand)")) {
+                if AdvisorEngine.customCommand.isEmpty { editingCommand = true } else { advisor.engine = .custom }
+            }
+            if !AdvisorEngine.customCommand.isEmpty {
+                Button("Změnit vlastní příkaz…") { editingCommand = true }
+            }
+        } label: {
+            Text("Odpovídá: \(advisor.engine?.name ?? "")")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .font(.callout)
+    }
+
+    @ViewBuilder
+    private func webButtons(primary: Bool) -> some View {
+        HStack(spacing: 8) {
+            if primary {
+                Button("Zeptat se v ChatGPT") { webQuestion = WebQuestion(text: Self.auditQuestion) }
+                    .buttonStyle(PrimaryButtonStyle()).fixedSize()
+            } else {
+                Button("Zeptat se v ChatGPT…") { webQuestion = WebQuestion(text: Self.auditQuestion) }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+            Text("Nebo v Gemini a Claude, vybereš v dalším kroku.").font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     private var conversation: some View {
@@ -142,7 +254,7 @@ struct AdvisorView: View {
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
                             HStack(spacing: 10) {
                                 ProgressView().controlSize(.small)
-                                Text("Claude čte Mac… \(Format.duration(since: advisor.startedAt))").foregroundStyle(.secondary)
+                                Text(busyText).foregroundStyle(.secondary)
                                 Button("Zastavit") { advisor.cancel() }.buttonStyle(SecondaryButtonStyle())
                             }
                             .font(.callout)
@@ -158,12 +270,24 @@ struct AdvisorView: View {
         }
     }
 
+    private var busyText: String {
+        let name = advisor.engine?.name ?? ""
+        let elapsed = Format.duration(since: advisor.startedAt)
+        return advisor.engine?.explores == true
+            ? String(localized: "\(name) čte Mac… \(elapsed)")
+            : String(localized: "\(name) přemýšlí… \(elapsed)")
+    }
+
     private var composer: some View {
         HStack(spacing: 8) {
             TextField("Zeptej se na cokoli o svém Macu", text: $input, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...4)
                 .onSubmit(submit)
+            IconButton(icon: "safari", help: String(localized: "Zeptat se v prohlížeči")) {
+                let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                webQuestion = WebQuestion(text: text.isEmpty ? Self.auditQuestion : text)
+            }
             if !advisor.messages.isEmpty {
                 IconButton(icon: "arrow.counterclockwise", help: String(localized: "Nová konverzace")) { advisor.reset() }
                     .disabled(advisor.busy)
@@ -189,7 +313,7 @@ struct AdvisorView: View {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !advisor.busy else { return }
         input = ""
-        advisor.send(text)
+        if advisor.engine == nil { webQuestion = WebQuestion(text: text) } else { advisor.send(text, monitor: monitor) }
     }
 }
 
@@ -302,5 +426,83 @@ private struct Recommendation {
         }
         text = body.trimmingCharacters(in: .whitespaces)
         self.target = target
+    }
+}
+
+/// Shows what will be pasted into the chat, then copies it and opens the chat in the browser.
+private struct WebAskSheet: View {
+    let question: String
+    @Environment(SystemMonitor.self) private var monitor
+    @Environment(\.dismiss) private var dismiss
+    @State private var summary: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Zeptat se v prohlížeči").font(.system(size: 17, weight: .semibold))
+            Text("Tohle se zkopíruje. V chatu to vlož (⌘V) a odešli. Jsou tam jen velikosti, názvy složek a nastavení, žádný obsah souborů.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                Text(prompt ?? String(localized: "Sbírám data o Macu…"))
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            }
+            .frame(height: 280)
+            .panel(radius: 8)
+            HStack(spacing: 8) {
+                Button("Zrušit") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)
+                Spacer()
+                ForEach(WebChat.allCases) { chat in
+                    Button(String(localized: "Zkopírovat a otevřít \(chat.name)")) { open(chat) }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(prompt == nil)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 640)
+        .task { summary = await AdvisorSummary.build(monitor: monitor) }
+    }
+
+    private var prompt: String? { summary.map { AdvisorSummary.webPrompt(question: question, summary: $0) } }
+
+    private func open(_ chat: WebChat) {
+        guard let prompt else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(prompt, forType: .string)
+        NSWorkspace.shared.open(chat.url)
+        dismiss()
+    }
+}
+
+/// A command that reads the question on stdin and prints the answer.
+private struct CustomCommandSheet: View {
+    let saved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var command = AdvisorEngine.customCommand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Vlastní příkaz").font(.system(size: 17, weight: .semibold))
+            Text("Příkaz, který přečte otázku ze vstupu a vypíše odpověď, třeba ollama run llama3.2 nebo llm. Dostane souhrn od MacSweep a spustí se ve tvém shellu, takže smí to, co mu dovolíš.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            TextField("ollama run llama3.2", text: $command)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
+            HStack {
+                Spacer()
+                Button("Zrušit") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)
+                Button("Uložit") {
+                    AdvisorEngine.customCommand = command
+                    if !AdvisorEngine.customCommand.isEmpty { saved() }
+                    dismiss()
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 480)
     }
 }

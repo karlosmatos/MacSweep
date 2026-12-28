@@ -397,14 +397,19 @@
               </div>
             </div>
             <div class="dependency">
-              <img src="assets/claude.png" alt="" />
+              <svg class="icon sparkles" aria-hidden="true">
+                <use href="#i-sparkles"></use>
+              </svg>
               <div>
-                <a href="https://code.claude.com/docs/en/overview"
-                  >Claude Code</a
-                >
+                <strong>An AI tool for Advisor</strong>
                 <p>
-                  Only needed for Advisor. Install the CLI if you want cleanup
-                  suggestions from Claude.
+                  Optional. Advisor works with
+                  <a href="https://code.claude.com/docs/en/overview">Claude Code</a>,
+                  <a href="https://github.com/openai/codex">Codex</a>,
+                  <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>,
+                  <a href="https://opencode.ai/">OpenCode</a> or any command that
+                  answers on the terminal, such as Ollama. Without one, it copies
+                  a summary for ChatGPT, Gemini or Claude in your browser.
                 </p>
               </div>
             </div>
@@ -455,11 +460,10 @@
               </svg>
             </summary>
             <p>
-              Yes. Only the optional Advisor uses
-              <span class="inline-tool"
-                ><img src="assets/claude.png" alt="" />Claude Code</span
-              >. It reviews disk, app and process information and suggests
-              actions. You decide which changes to make in MacSweep.
+              Yes. Only the optional Advisor uses AI: Claude Code, Codex, Gemini
+              CLI, OpenCode, a command of your own, or a chat in your browser.
+              The terminal tools can only read the Mac, and you decide which
+              changes to make in MacSweep.
             </p>
           </details>
           <details>

@@ -8,13 +8,12 @@ enum Section: String, CaseIterable, Identifiable {
     case analyze, files, apps, startup, security, advisor
     var id: String { rawValue }
 
-    /// Sections whose tools are installed: Disk Analysis and Apps run on Mole, the Advisor on Claude Code.
-    /// A Mac without Homebrew or Claude doesn't see sections that could only say what to install.
+    /// Sections whose tools are installed: Disk Analysis and Apps run on Mole. A Mac without Homebrew
+    /// doesn't see sections that could only say what to install. The Advisor works with any AI CLI or a browser chat.
     static var available: [Section] {
         allCases.filter { section in
             switch section {
             case .analyze, .apps: Shell.moleMissing == nil
-            case .advisor: Shell.claude != nil
             default: true
             }
         }

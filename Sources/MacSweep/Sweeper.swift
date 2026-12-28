@@ -179,6 +179,8 @@ final class Sweeper {
         Task { await scanNow() }
     }
 
+    func scanAndWait() async { await scanNow() }
+
     private func scanNow() async {
         scanning = true
         let output = (try? await ProcessRunner.output("/usr/bin/nice", ["-n", "10", "/bin/bash", Self.script, "--dry-run"])) ?? ""

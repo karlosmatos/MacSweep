@@ -881,3 +881,9 @@ footer .brand {
 #changes[hidden] {
   display: none;
 }
+.dependency > .icon {
+  width: 30px;
+  height: 30px;
+  margin: 4px;
+  color: var(--green);
+}
