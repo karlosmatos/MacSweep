@@ -282,7 +282,7 @@
 "Na malware stačí ochrana, která je v macOS. Mac se nejčastěji nakazí aplikací staženou odjinud než z App Storu nebo webu výrobce, rozšířením do prohlížeče nebo návodem typu „vlož tohle do Terminálu“." = "The protection built into macOS is enough against malware. A Mac usually gets infected through an app downloaded from somewhere other than the App Store or its maker's website, a browser extension, or instructions to \"paste this into Terminal\".";
 "Na pozadí hledá známý malware. Apple ho aktualizuje sám." = "Looks for known malware in the background. Apple keeps it updated.";
 "Neaktualizované 90+ dní a stažené aktualizace iOS. Půjdou do Koše." = "Not updated for 90+ days, and downloaded iOS updates. They go to the Trash.";
-"Nejsou podepsané ověřeným vývojářem. Často je to vlastní skript nebo pomocník jiné aplikace, stejně se ale do Macu usazuje i adware. Co nepoznáváš, vypni ve Spouštění." = "Not signed by an identified developer. Often a script of your own or another app's helper, but adware settles in the same way. Switch off what you don't recognise under Startup.";
+"Nejsou podepsané ověřeným vývojářem. Často je to vlastní skript nebo pomocník jiné aplikace, stejně se ale do Macu usazuje i adware. Co nepoznáváš, vypni. Zapnout to jde znovu ve Spouštění." = "Not signed by an identified developer. Often a script of your own or another app's helper, but adware settles in the same way. Switch off what you don't recognise; it can be switched back on under Startup.";
 "Neznámý program na pozadí: %@" = "Unknown background program: %@";
 "Neznámý vývojář" = "Unknown developer";
 "Neznámý vývojář: není podepsané ověřeným vývojářem. Pokud to nepoznáváš, vypni to." = "Unknown developer: not signed by an identified developer. If you don't recognise it, switch it off.";
@@ -303,8 +303,10 @@
 "Víc místa najdeš mezi velkými soubory a duplicitami." = "Find more space among big files and duplicates.";
 "Zabezpečení: %lld věcí k řešení" = "Security: %lld things to fix";
 "Zkontrolovat znovu" = "Check again";
-"Znám to" = "I know it";
-"Známé" = "Known";
+"Je to v pořádku" = "It's fine";
+"V pořádku" = "Fine";
+"Program znáš a chceš, aby běžel. MacSweep na něj přestane upozorňovat." = "You know this program and want it to run. MacSweep stops warning about it.";
+"Program se zastaví a už se nebude spouštět. Zapnout ho jde znovu ve Spouštění." = "The program stops and won't start again. It can be switched back on under Startup.";
 "Šifrování disku (FileVault)" = "Disk encryption (FileVault)";
 "Zapnutá je všechna ochrana, kterou šlo zkontrolovat." = "Everything that could be checked is on.";
 "%@ dostane souhrn, který posbírá MacSweep, a poradí z něj. Nic na Macu nespouští." = "%@ gets a summary collected by MacSweep and advises from it. It runs nothing on the Mac.";
@@ -333,3 +335,4 @@
 "Zkopírovat a otevřít %@" = "Copy and open %@";
 "Změnit vlastní příkaz…" = "Change custom command…";
 "OpenCode je potřeba ve verzi 2 nebo novější, starší by nedodržel zákaz spouštět příkazy. Aktualizuj ho (brew upgrade opencode) nebo vyber jiný nástroj." = "OpenCode 2 or later is needed: older versions would not respect the ban on running commands. Update it (brew upgrade opencode) or pick another tool.";
+"Vypnout" = "Switch off";
