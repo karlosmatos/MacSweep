@@ -64,7 +64,7 @@ final class FolderGrowth {
     private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MacSweep/folders.json")
 
-    private struct Snapshot: Codable {
+    struct Snapshot: Codable {
         let date: Date
         let sizes: [String: Int64]
     }
@@ -134,7 +134,7 @@ final class FolderGrowth {
         }
     }
 
-    private static func load() -> Snapshot? {
+    static func load() -> Snapshot? {
         guard let data = try? Data(contentsOf: file) else { return nil }
         return try? JSONDecoder().decode(Snapshot.self, from: data)
     }

@@ -151,11 +151,8 @@ struct MenuBarView: View {
         }
     }
 
-    /// The Advisor when Claude Code is installed, otherwise the big files list.
     private var diskAction: (String, () -> Void) {
-        Section.advisor.isAvailable
-            ? (String(localized: "Rozebrat s Poradcem"), { askAdvisorAboutDisk() })
-            : (String(localized: "Velké soubory"), { open(.files) })
+        (String(localized: "Rozebrat s Poradcem"), { askAdvisorAboutDisk() })
     }
 
     private var daysLeft: Int? { DiskHistory.daysLeft(free: monitor.diskFree, perDay: monitor.history.perDay) }
@@ -280,10 +277,12 @@ struct MenuBarView: View {
         sweeper.addProjectFolders(panel.urls)
     }
 
+    /// Without an AI tool in the terminal, the Advisor opens on its "ask in the browser" buttons.
     private func askAdvisorAboutDisk() {
         open(.advisor)
+        guard advisor.engine != nil else { return }
         advisor.send("Na disku zbývá jen \(Format.gigabytes(monitor.diskFree)) GB. Najdi, co zabírá nejvíc místa, a navrhni bezpečný úklid.",
-                     display: String(localized: "Proč mi dochází místo na disku?"))
+                     display: String(localized: "Proč mi dochází místo na disku?"), monitor: monitor)
     }
 
     private func emptyTrash() {

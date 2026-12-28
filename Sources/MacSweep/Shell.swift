@@ -23,11 +23,6 @@ enum Shell {
         FileManager.default.isExecutableFile(atPath: mo) ? nil : String(localized: "Tahle část potřebuje Mole. Nainstaluj ho v Terminálu: brew install mole")
     }
 
-    static let claude: String? = {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return firstExecutable(["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"])
-    }()
-
     static func stripANSI(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[ -/]*[@-~]", with: "", options: .regularExpression)
             .replacingOccurrences(of: "\u{1B}[()][A-Za-z0-9]", with: "", options: .regularExpression)
