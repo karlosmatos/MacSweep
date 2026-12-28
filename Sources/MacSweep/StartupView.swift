@@ -20,6 +20,8 @@ struct StartupItem: Identifiable, Equatable {
     var switchable: Bool { kind == .loginItem || kind == .agent }
     /// Runs in the background but isn't signed by an identified developer: a script, or adware's usual hiding place.
     var unknownDeveloper: Bool { kind != .loginItem && teamID == nil }
+    /// BTM keeps records of agents whose plist was deleted; those no longer start.
+    var stillInstalled: Bool { plistPath.map { FileManager.default.fileExists(atPath: $0) } ?? true }
     /// launchctl label for BTM items.
     var label: String { String(id.dropFirst(4)) }
 }
@@ -53,7 +55,7 @@ final class StartupModel {
 
         var result: [StartupItem] = []
         result += Self.loginItems(from: loginText ?? "")
-        result += Self.btmItems(from: btmText ?? "", disabled: Self.disabledLabels(from: disabledText ?? ""))
+        result += Self.btmItems(from: btmText ?? "", disabled: Self.disabledLabels(from: disabledText ?? "")).filter(\.stillInstalled)
         items = result
         if loginText == nil || loginText?.contains("execution error") == true {
             error = String(localized: "Položky po přihlášení nejde načíst. Povol MacSweep ovládání System Events v Nastavení, Soukromí, Automatizace.")
@@ -192,7 +194,7 @@ final class StartupModel {
         return executableLike ? label : btmName
     }
 
-    private func setAgent(_ item: StartupItem, enabled: Bool) async {
+    func setAgent(_ item: StartupItem, enabled: Bool) async {
         let target = "gui/\(Self.uid)/\(item.label)"
         if enabled {
             _ = try? await ProcessRunner.output("/bin/launchctl", ["enable", target])

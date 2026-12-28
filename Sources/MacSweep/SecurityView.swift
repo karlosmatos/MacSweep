@@ -69,7 +69,8 @@ final class SecurityModel {
 
     private static let xprotectPlist = "/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info.plist"
 
-    var untrustedItems: [StartupItem] { unknownItems.filter { !trusted.contains($0.label) } }
+    /// Switched-off items don't run, so they aren't warned about.
+    var untrustedItems: [StartupItem] { unknownItems.filter { $0.enabled && !trusted.contains($0.label) } }
     /// What the menu bar warns about.
     var problems: [String] {
         checks.filter { !$0.ok && $0.important }.map(\.title)
@@ -111,12 +112,22 @@ final class SecurityModel {
         let btmText = (try? await btm) ?? ""
         startupChecked = btmText.contains("Records for UID")
         let disabledLabels = StartupModel.disabledLabels(from: (try? await disabled) ?? "")
-        unknownItems = StartupModel.btmItems(from: btmText, disabled: disabledLabels).filter(\.unknownDeveloper)
+        unknownItems = StartupModel.btmItems(from: btmText, disabled: disabledLabels).filter { $0.unknownDeveloper && $0.stillInstalled }
     }
 
     func trust(_ item: StartupItem) {
         trusted.insert(item.label)
         UserDefaults.standard.set(trusted.sorted(), forKey: "trustedStartupItems")
+    }
+
+    /// Stops the agent and keeps it from starting again; it can be switched back on under Startup.
+    func switchOff(_ item: StartupItem) {
+        guard let index = unknownItems.firstIndex(of: item) else { return }
+        unknownItems[index].enabled = false
+        Task {
+            await StartupModel.shared.setAgent(item, enabled: false)
+            await StartupModel.shared.load()
+        }
     }
 
     // MARK: Parsing, kept static for tests
@@ -149,7 +160,6 @@ final class SecurityModel {
 
 struct SecurityView: View {
     @State private var model = SecurityModel.shared
-    @Environment(AppState.self) private var state
 
     var body: some View {
         ScrollView {
@@ -187,7 +197,7 @@ struct SecurityView: View {
     private var unknownSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Programy na pozadí od neznámého vývojáře").font(.system(size: 13, weight: .semibold))
-            Text("Nejsou podepsané ověřeným vývojářem. Často je to vlastní skript nebo pomocník jiné aplikace, stejně se ale do Macu usazuje i adware. Co nepoznáváš, vypni ve Spouštění.")
+            Text("Nejsou podepsané ověřeným vývojářem. Často je to vlastní skript nebo pomocník jiné aplikace, stejně se ale do Macu usazuje i adware. Co nepoznáváš, vypni. Zapnout to jde znovu ve Spouštění.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
             VStack(spacing: 0) {
                 ForEach(Array(model.unknownItems.enumerated()), id: \.element.id) { index, item in
@@ -200,12 +210,20 @@ struct SecurityView: View {
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
-                        if model.trusted.contains(item.label) {
-                            Text("Známé").font(.caption).foregroundStyle(.secondary)
+                        if !item.enabled {
+                            Text("Vypnuto").font(.caption).foregroundStyle(.secondary)
                         } else {
-                            Button("Znám to") { model.trust(item) }.buttonStyle(SecondaryButtonStyle())
+                            if model.trusted.contains(item.label) {
+                                Text("V pořádku").font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Button("Je to v pořádku") { model.trust(item) }.buttonStyle(SecondaryButtonStyle())
+                                    .help(String(localized: "Program znáš a chceš, aby běžel. MacSweep na něj přestane upozorňovat."))
+                            }
+                            if item.kind == .agent {
+                                Button("Vypnout") { model.switchOff(item) }.buttonStyle(SecondaryButtonStyle())
+                                    .help(String(localized: "Program se zastaví a už se nebude spouštět. Zapnout ho jde znovu ve Spouštění."))
+                            }
                         }
-                        Button("Spouštění") { state.section = .startup }.buttonStyle(SecondaryButtonStyle())
                     }
                     .padding(.horizontal, 14).padding(.vertical, 9)
                 }

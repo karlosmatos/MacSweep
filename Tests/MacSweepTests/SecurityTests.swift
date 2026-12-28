@@ -87,4 +87,13 @@ struct SecurityTests {
         """
         #expect(StartupModel.btmItems(from: btm, disabled: []).map(\.label) == ["com.example.user"])
     }
+
+    @Test func deletedAgentIsNotStillInstalled() {
+        let gone = StartupItem(id: "btm:x", kind: .agent, name: "x", detail: "", appPath: nil,
+                               plistPath: "/nonexistent/x.plist", enabled: true)
+        let present = StartupItem(id: "btm:y", kind: .agent, name: "y", detail: "", appPath: nil,
+                                  plistPath: "/System/Library/LaunchAgents", enabled: true)
+        #expect(!gone.stillInstalled)
+        #expect(present.stillInstalled)
+    }
 }
