@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Read-only AI session that inspects the Mac and recommends cleanup, through whichever CLI is installed
-/// (see AdvisorEngine). Each recommendation ends with a tag that becomes a button into the right MacSweep section.
+/// (see AdvisorEngine). Each recommendation ends with a tag that becomes a button into the right Zwoop section.
 @MainActor
 @Observable
 final class Advisor {
@@ -23,8 +23,7 @@ final class Advisor {
     private var sessionID: String?
     private var runner: ProcessRunner?
 
-    private static let workDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MacSweep/advisor")
+    private static let workDirectory = AppFolder.url.appendingPathComponent("advisor")
 
     /// The amount the AI writes for performance advice instead of a size, in the UI language.
     static let performanceTag = String(localized: "výkon")
@@ -32,9 +31,9 @@ final class Advisor {
     private static func systemPrompt(explores: Bool) -> String {
         let access = explores
             ? "Smíš jen číst. Příkazy spouštěj jen tyto: \(AdvisorEngine.readCommands.joined(separator: ", ")); soubory jen čti."
-            : "Na Mac nevidíš a nic nespouštěj. Vycházej z dat, která posbíral MacSweep a jsou pod otázkou."
+            : "Na Mac nevidíš a nic nespouštěj. Vycházej z dat, která posbíral Zwoop a jsou pod otázkou."
         return """
-        Jsi poradce pro úklid a výkon macOS uvnitř aplikace MacSweep. \(String(localized: "Odpovídej česky a stručně, bez tabulek a nadpisů."))
+        Jsi poradce pro úklid a výkon macOS uvnitř aplikace Zwoop. \(String(localized: "Odpovídej česky a stručně, bez tabulek a nadpisů."))
         \(access)
         Nikdy nic nemaž ani neměň. Najdi největší a nejbezpečnější úspory místa a vysvětli rizika. U výkonu komentuj RAM, swap, CPU, procesy a spouštěné položky.
         Formát: jedna úvodní věta, pak každé doporučení na samostatném řádku ve tvaru
@@ -47,7 +46,7 @@ final class Advisor {
 
     func runFullAudit(monitor: SystemMonitor) {
         let prompt = engine?.explores == false
-            ? "Udělej kompletní audit mého Macu z dat od MacSweep: disk, aplikace, které nepoužívám, a co se spouští po startu."
+            ? "Udělej kompletní audit mého Macu z dat od Zwoopu: disk, aplikace, které nepoužívám, a co se spouští po startu."
             : "Udělej kompletní audit mého Macu: disk (mo analyze --json, mo clean --dry-run, mo purge --dry-run), aplikace, které nepoužívám, a co se spouští po startu (ls ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons)."
         send(prompt, display: String(localized: "Projdi celý Mac."), monitor: monitor)
     }
@@ -86,7 +85,7 @@ final class Advisor {
         var fullPrompt = prompt
         if engine != .claude {
             let summary = await AdvisorSummary.build(monitor: monitor)
-            fullPrompt = transcript() + prompt + "\n\nData z MacSweep:\n" + summary
+            fullPrompt = transcript() + prompt + "\n\nData ze Zwoopu:\n" + summary
         }
         let call = engine.invocation(executable: executable, system: Self.systemPrompt(explores: engine.explores),
                                      prompt: fullPrompt, session: sessionID, workDirectory: Self.workDirectory)
@@ -180,8 +179,8 @@ struct AdvisorView: View {
             Text("Zeptej se na svůj Mac").font(.system(size: 22, weight: .semibold))
             if let engine = advisor.engine {
                 Text(engine.explores
-                     ? String(localized: "\(engine.name) projde disk, aplikace a procesy. Jen čte, nic nemaže. Každé doporučení má tlačítko, které otevře správné místo v MacSweep.")
-                     : String(localized: "\(engine.name) dostane souhrn, který posbírá MacSweep, a poradí z něj. Nic na Macu nespouští."))
+                     ? String(localized: "\(engine.name) projde disk, aplikace a procesy. Jen čte, nic nemaže. Každé doporučení má tlačítko, které otevře správné místo ve Zwoopu.")
+                     : String(localized: "\(engine.name) dostane souhrn, který posbírá Zwoop, a poradí z něj. Nic na Macu nespouští."))
                     .foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
                 enginePicker
                 HStack(spacing: 12) {
@@ -197,7 +196,7 @@ struct AdvisorView: View {
                 .padding(.top, 4)
                 webButtons(primary: false).padding(.top, 10)
             } else {
-                Text("MacSweep posbírá souhrn o disku, aplikacích a spouštěných položkách, zkopíruje ho a otevře chat v prohlížeči. Stačí ho tam vložit.")
+                Text("Zwoop posbírá souhrn o disku, aplikacích a spouštěných položkách, zkopíruje ho a otevře chat v prohlížeči. Stačí ho tam vložit.")
                     .foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
                 webButtons(primary: true)
                 Button("Používám AI v Terminálu…") { editingCommand = true }
@@ -485,7 +484,7 @@ private struct CustomCommandSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Vlastní příkaz").font(.system(size: 17, weight: .semibold))
-            Text("Příkaz, který přečte otázku ze vstupu a vypíše odpověď, třeba ollama run llama3.2 nebo llm. Dostane souhrn od MacSweep a spustí se ve tvém shellu, takže smí to, co mu dovolíš.")
+            Text("Příkaz, který přečte otázku ze vstupu a vypíše odpověď, třeba ollama run llama3.2 nebo llm. Dostane souhrn od Zwoopu a spustí se ve tvém shellu, takže smí to, co mu dovolíš.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("ollama run llama3.2", text: $command)
                 .textFieldStyle(.roundedBorder)

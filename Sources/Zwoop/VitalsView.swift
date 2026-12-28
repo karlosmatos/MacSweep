@@ -152,7 +152,7 @@ struct VitalDetail: View {
             KeyValue("Poslední restart", boot.formatted(.relative(presentation: .named)))
         }
         KeyValue("Procesy", "\(monitor.processCount)")
-        Text("Po 14 dnech bez restartu tady MacSweep restart doporučí.")
+        Text("Po 14 dnech bez restartu tady Zwoop restart doporučí.")
             .font(.caption).foregroundStyle(.secondary)
     }
 

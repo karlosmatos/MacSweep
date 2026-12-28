@@ -16,7 +16,7 @@ struct StartupItem: Identifiable, Equatable {
     var enabled: Bool
     /// Apple Team ID of the signing developer ("Apple" for Apple's own); login items from System Events have none.
     var teamID: String? = nil
-    /// False for a plist MacSweep couldn't read: its real label is unknown, so it can't be switched.
+    /// False for a plist Zwoop couldn't read: its real label is unknown, so it can't be switched.
     var readable = true
 
     var switchable: Bool { readable && (kind == .loginItem || kind == .agent) }
@@ -56,7 +56,7 @@ final class StartupModel {
         result += await Self.launchdItems()
         items = result
         if loginText == nil || loginText?.contains("execution error") == true {
-            error = String(localized: "Položky po přihlášení nejde načíst. Povol MacSweep ovládání System Events v Nastavení, Soukromí, Automatizace.")
+            error = String(localized: "Položky po přihlášení nejde načíst. Povol Zwoop ovládání System Events v Nastavení, Soukromí, Automatizace.")
         }
     }
 
@@ -84,7 +84,7 @@ final class StartupModel {
         }
         let removed = UserDefaults.standard.dictionary(forKey: removedKey) as? [String: String] ?? [:]
         for (name, path) in removed.sorted(by: { $0.key < $1.key }) where !items.contains(where: { $0.name == name }) {
-            items.append(StartupItem(id: "login:" + name, kind: .loginItem, name: name, detail: String(localized: "Vypnuto v MacSweep"),
+            items.append(StartupItem(id: "login:" + name, kind: .loginItem, name: name, detail: String(localized: "Vypnuto ve Zwoopu"),
                                      appPath: path, plistPath: nil, enabled: false))
         }
         return items

@@ -219,7 +219,7 @@ final class Sweeper {
         let before = items
         let swept = Set(selectedItems.map(\.key))
         let trashed = !swept.isDisjoint(with: Self.trashing)
-        let progress = FileManager.default.temporaryDirectory.appendingPathComponent("macsweep-progress")
+        let progress = FileManager.default.temporaryDirectory.appendingPathComponent("zwoop-progress")
         try? "".write(to: progress, atomically: true, encoding: .utf8)
         phase = .running
         current = selectedItems.first?.key

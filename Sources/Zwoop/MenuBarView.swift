@@ -69,7 +69,7 @@ struct MenuBarView: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("Otevřít MacSweep") { open(Section.available.first ?? .files) }.keyboardShortcut("o")
+            Button("Otevřít Zwoop") { open(Section.available.first ?? .files) }.keyboardShortcut("o")
             Button("Znovu naskenovat") { sweeper.scan() }.keyboardShortcut("r")
             Divider()
             Toggle("Spouštět po přihlášení", isOn: Binding(get: { LoginItem.enabled }, set: { LoginItem.enabled = $0 }))
@@ -85,7 +85,7 @@ struct MenuBarView: View {
             }
             Divider()
             Button("Zkontrolovat aktualizace…") { Updates.check() }
-            Button("Ukončit MacSweep") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button("Ukončit Zwoop") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis").frame(width: 28, height: 28)
         }
@@ -271,7 +271,7 @@ struct MenuBarView: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
-        panel.message = String(localized: "Vyber složky, ve kterých máš projekty. MacSweep v nich hledá nepoužívané node_modules.")
+        panel.message = String(localized: "Vyber složky, ve kterých máš projekty. Zwoop v nich hledá nepoužívané node_modules.")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK else { return }
         sweeper.addProjectFolders(panel.urls)

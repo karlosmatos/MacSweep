@@ -2,7 +2,7 @@ import AppKit
 import Observation
 @preconcurrency import UserNotifications
 
-/// Samples the Mac natively. Fast (2 s) while a MacSweep surface is visible, otherwise one cheap
+/// Samples the Mac natively. Fast (2 s) while a Zwoop surface is visible, otherwise one cheap
 /// tick per minute that only feeds the temperature graph, the low-disk check and the menu bar label.
 @MainActor
 @Observable
@@ -227,7 +227,7 @@ final class SystemMonitor {
             drainSince = nil
             energyBaseline = [:]
         } else if wasOnAC != false {
-            // Just unplugged, or MacSweep started on battery.
+            // Just unplugged, or Zwoop started on battery.
             drainSince = now
             energyBaseline = Dictionary(Sensors.processes().map { ($0.pid, $0.energyNanojoules) }, uniquingKeysWith: { a, _ in a })
         }
@@ -245,7 +245,7 @@ final class SystemMonitor {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Zbývá \(Format.gigabytes(free)) GB")
-            content.body = String(localized: "Klikni na MacSweep v menu baru a uvolni místo.")
+            content.body = String(localized: "Klikni na Zwoop v menu baru a uvolni místo.")
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "lowDisk", content: content, trigger: nil))
         }
     }

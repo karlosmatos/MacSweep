@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacSweep
+@testable import Zwoop
 
 @MainActor
 struct DiskTrendsTests {

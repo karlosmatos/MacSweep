@@ -3,7 +3,7 @@ import Foundation
 /// An AI tool the Advisor can ask. Each one runs so that it can only read the Mac:
 /// Claude Code through a list of allowed tools, Codex in its read-only sandbox, Gemini CLI under a policy
 /// that allows a few read commands (everything else needs approval, which headless mode denies).
-/// OpenCode and a custom command get MacSweep's summary instead of running anything themselves.
+/// OpenCode and a custom command get Zwoop's summary instead of running anything themselves.
 enum AdvisorEngine: String, CaseIterable, Identifiable {
     case claude, codex, gemini, opencode, custom
 
@@ -19,7 +19,7 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Runs read-only commands on its own; the others answer from MacSweep's summary.
+    /// Runs read-only commands on its own; the others answer from Zwoop's summary.
     var explores: Bool { self == .claude || self == .codex || self == .gemini }
 
     /// Shell commands the exploring engines may run. Nothing here writes.
@@ -72,7 +72,7 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
         var replyFile: URL?
     }
 
-    /// The command for one question. `workDirectory` is MacSweep's own folder for the engines' files.
+    /// The command for one question. `workDirectory` is Zwoop's own folder for the engines' files.
     func invocation(executable: String, system: String, prompt: String, session: String?, workDirectory: URL) -> Invocation {
         let combined = system + "\n\n" + prompt
         switch self {
@@ -91,12 +91,12 @@ enum AdvisorEngine: String, CaseIterable, Identifiable {
                 "--ignore-rules", "--color", "never", "-o", reply.path, "-",
             ], stdin: combined, directory: URL(fileURLWithPath: Self.home), replyFile: reply)
         case .gemini:
-            // Runs in an empty folder of MacSweep's, trusted so Gemini loads its own settings and .env.
+            // Runs in an empty folder of Zwoop's, trusted so Gemini loads its own settings and .env.
             return Invocation(executable: executable, arguments: [
                 // -p is appended to stdin, so it only points there.
                 "-p", "Odpověz na zadání výše.", "-o", "json", "--skip-trust", "--approval-mode", "default",
                 "--policy", workDirectory.appendingPathComponent("gemini-policy.toml").path,
-                "--allowed-mcp-server-names", "macsweep-none", "-e", "none",
+                "--allowed-mcp-server-names", "zwoop-none", "-e", "none",
             ], stdin: combined, directory: workDirectory.appendingPathComponent("gemini"))
         case .opencode:
             // The folder's opencode.json denies every tool: OpenCode answers from the summary in the prompt.

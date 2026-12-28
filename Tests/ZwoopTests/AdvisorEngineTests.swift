@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-@testable import MacSweep
+@testable import Zwoop
 
 struct AdvisorEngineTests {
-    private let work = URL(fileURLWithPath: "/tmp/macsweep-advisor")
+    private let work = URL(fileURLWithPath: "/tmp/zwoop-advisor")
 
     @Test func codexRunsInReadOnlySandboxWithoutUserConfig() {
         let call = AdvisorEngine.codex.invocation(executable: "/bin/codex", system: "S", prompt: "P", session: nil, workDirectory: work)

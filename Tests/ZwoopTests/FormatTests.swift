@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacSweep
+@testable import Zwoop
 
 struct FormatTests {
     /// A wrapped network counter after wake produced ~1.8e19 B/s and crashed the Int64 conversion.

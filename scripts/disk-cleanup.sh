@@ -1,11 +1,11 @@
 #!/bin/bash
-# Disk cleanup. Bundled in MacSweep.app, which runs it on demand and every Sunday at 10:00.
+# Disk cleanup. Bundled in Zwoop.app, which runs it on demand and every Sunday at 10:00.
 #   --dry-run       print "<category>\t<bytes>" for what would be removed, change nothing
 #   --list <cat>    print "<bytes>\t<path>" for each item of one category, excluded ones too, change nothing
-# Categories listed one per line in ~/.config/disk-cleanup/skip are left alone (MacSweep writes it).
-# Paths listed one per line in ~/.config/disk-cleanup/exclude are left alone too (MacSweep writes it).
-# ~/.config/disk-cleanup/projects lists folders searched for stale project dependencies (MacSweep writes it).
-# DISK_CLEANUP_PROGRESS=<file>: the category being cleaned is written there (MacSweep shows it).
+# Categories listed one per line in ~/.config/disk-cleanup/skip are left alone (Zwoop writes it).
+# Paths listed one per line in ~/.config/disk-cleanup/exclude are left alone too (Zwoop writes it).
+# ~/.config/disk-cleanup/projects lists folders searched for stale project dependencies (Zwoop writes it).
+# DISK_CLEANUP_PROGRESS=<file>: the category being cleaned is written there (Zwoop shows it).
 # Log: ~/Library/Logs/disk-cleanup/cleanup.log
 set -u
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.orbstack/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -25,7 +25,7 @@ mkdir -p "$LOG_DIR"
 [ $MODE = run ] && exec >>"$LOG_DIR/cleanup.log" 2>&1
 
 free_gb() { df -g /System/Volumes/Data | awk 'NR==2 {print $4}'; }
-notify() { osascript -e "display notification \"$1\" with title \"MacSweep\""; }
+notify() { osascript -e "display notification \"$1\" with title \"Zwoop\""; }
 # Total bytes of the NUL-separated paths on stdin.
 size_of() { xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END {print s*1024+0}'; }
 report() { printf '%s\t%s\n' "$1" "$2"; }
@@ -49,7 +49,7 @@ trash_paths() {
     })
   }' "$@"
 }
-# True when this category should be cleaned now; also announces it to MacSweep.
+# True when this category should be cleaned now; also announces it to Zwoop.
 clean() {
   if grep -qx "$1" "$SKIP_FILE" 2>/dev/null; then echo "skipped: $1"; return 1; fi
   [ -n "${DISK_CLEANUP_PROGRESS:-}" ] && echo "$1" >"$DISK_CLEANUP_PROGRESS"
@@ -177,7 +177,7 @@ category downloads old_downloads to_trash
 # iPhone and iPad backups not updated for 90 days (usually a phone that is long gone) and
 # downloaded iOS updates -> Trash (recoverable). Reading the backups needs Full Disk Access.
 # Archived backups (Finder's "Archive", folder name ending in -YYYYMMDD-HHMMSS) were kept on purpose.
-# MacSweep leaves this category unticked until the user ticks it.
+# Zwoop leaves this category unticked until the user ticks it.
 device_backups() {
   for b in "$HOME/Library/Application Support/MobileSync/Backup/"*/; do
     b=${b%/}
@@ -223,7 +223,7 @@ category node_modules stale_dependencies remove
 FREE=$(free_gb)
 echo "done, free: $FREE GB"
 
-# Low space after the weekly run -> one notification. MacSweep (DISK_CLEANUP_NO_REPORT=1) warns on its own.
+# Low space after the weekly run -> one notification. Zwoop (DISK_CLEANUP_NO_REPORT=1) warns on its own.
 if [ -z "${DISK_CLEANUP_NO_REPORT:-}" ] && [ "$FREE" -lt "$LOW_SPACE_GB" ]; then
-  notify "Po úklidu zbývá jen ${FREE} GB. Otevři MacSweep, Analýza disku nebo Poradce najde, co dál."
+  notify "Po úklidu zbývá jen ${FREE} GB. Otevři Zwoop, Analýza disku nebo Poradce najde, co dál."
 fi
