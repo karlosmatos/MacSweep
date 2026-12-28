@@ -63,6 +63,12 @@ struct SecurityTests {
                                          disabled: [], teamID: { _ in nil }) == nil)
     }
 
+    @Test func unreadablePlistCountsAsUnknown() {
+        let item = StartupModel.unreadableItem(path: "/Library/LaunchDaemons/com.example.hidden.plist", kind: .daemon)
+        #expect(item.label == "com.example.hidden")
+        #expect(item.unknownDeveloper)
+    }
+
     @Test func readsSigningOfRealPrograms() {
         #expect(StartupModel.signingTeam("/bin/ls") == "Apple")
         #expect(StartupModel.signingTeam("/nonexistent") == nil)
