@@ -73,6 +73,16 @@ struct SecurityTests {
                     "EnvironmentVariables": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]],
             path: "/t.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
         #expect(injected?.unknownDeveloper == true)
+        let electron = StartupModel.launchdItem(
+            plist: ["Label": "local.electron", "ProgramArguments": ["/Applications/Signed.app/Contents/MacOS/Signed", "-e", "x"],
+                    "EnvironmentVariables": ["ELECTRON_RUN_AS_NODE": "1"]],
+            path: "/s.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
+        #expect(electron?.unknownDeveloper == true)
+        let harmless = StartupModel.launchdItem(
+            plist: ["Label": "local.ok", "Program": "/Applications/Signed.app/Contents/MacOS/Signed",
+                    "EnvironmentVariables": ["PATH": "/usr/bin", "LC_ALL": "C", "MallocErrorAbort": "1"]],
+            path: "/r.plist", kind: .agent, disabled: [], teamID: { _ in "ABCDE12345" })
+        #expect(harmless?.unknownDeveloper == false)
         #expect(StartupModel.launchdItem(plist: ["Program": "/bin/x"], path: "/w.plist", kind: .agent,
                                          disabled: [], teamID: { _ in nil }) == nil)
     }
