@@ -14,8 +14,14 @@ struct StartupItem: Identifiable, Equatable {
     let appPath: String?
     let plistPath: String?
     var enabled: Bool
+    /// Apple Team ID of the signing developer, from BTM; login items from System Events have none.
+    var teamID: String? = nil
 
     var switchable: Bool { kind == .loginItem || kind == .agent }
+    /// Runs in the background but isn't signed by an identified developer: a script, or adware's usual hiding place.
+    var unknownDeveloper: Bool { kind != .loginItem && teamID == nil }
+    /// launchctl label for BTM items.
+    var label: String { String(id.dropFirst(4)) }
 }
 
 @MainActor
@@ -109,7 +115,7 @@ final class StartupModel {
 
     // MARK: Agents and helpers (BTM + launchctl)
 
-    private static func disabledLabels(from text: String) -> Set<String> {
+    static func disabledLabels(from text: String) -> Set<String> {
         // "com.valvesoftware.steamclean" => disabled
         Set(text.components(separatedBy: "\n").compactMap { line in
             guard line.contains("=> disabled"), let first = line.firstIndex(of: "\""), let last = line.lastIndex(of: "\""), first < last else { return nil }
@@ -117,12 +123,15 @@ final class StartupModel {
         })
     }
 
-    private static func btmItems(from text: String, disabled: Set<String>) -> [StartupItem] {
+    static func btmItems(from text: String, disabled: Set<String>) -> [StartupItem] {
         var records: [(uid: String, fields: [String: String])] = []
         var uid = ""
         var current: [String: String]?
         for line in text.components(separatedBy: "\n") {
             if line.contains("Records for UID") {
+                // The group's last record belongs to the group that is ending.
+                if let finished = current { records.append((uid, finished)) }
+                current = nil
                 uid = line.components(separatedBy: "UID ").last?.components(separatedBy: " ").first ?? ""
             } else if line.trimmingCharacters(in: .whitespaces).range(of: #"^#\d+:$"#, options: .regularExpression) != nil {
                 if let current { records.append((uid, current)) }
@@ -149,7 +158,7 @@ final class StartupModel {
             let parentApp = f["Parent Identifier"].flatMap { appURLs[$0] }
             let path: String
             if rawURL.hasPrefix("/") {
-                path = rawURL.replacingOccurrences(of: "/Users/\(uid)", with: home)
+                path = rawURL.replacingOccurrences(of: "/Users/\(record.uid)", with: home)
             } else if let parentApp {
                 path = parentApp + "/" + rawURL
             } else { continue }
@@ -163,12 +172,13 @@ final class StartupModel {
             else { continue }
 
             let developer = f["Developer Name"].flatMap { $0 == "(null)" ? nil : $0 }
+            let team = f["Team Identifier"].flatMap { $0 == "(null)" || $0.isEmpty ? nil : $0 }
             let name = friendlyName(label: label, btmName: f["Name"] ?? label, parentApp: parentApp)
             items.append(StartupItem(
                 id: "btm:" + label, kind: kind, name: name,
                 detail: [developer, label].compactMap { $0 }.joined(separator: ", "),
                 appPath: parentApp, plistPath: path.hasSuffix(".plist") ? path : nil,
-                enabled: !disabled.contains(label) && !(f["Disposition"] ?? "").hasPrefix("[disabled")))
+                enabled: !disabled.contains(label) && !(f["Disposition"] ?? "").hasPrefix("[disabled"), teamID: team))
         }
         return items
     }
@@ -183,8 +193,7 @@ final class StartupModel {
     }
 
     private func setAgent(_ item: StartupItem, enabled: Bool) async {
-        let label = String(item.id.dropFirst(4))
-        let target = "gui/\(Self.uid)/\(label)"
+        let target = "gui/\(Self.uid)/\(item.label)"
         if enabled {
             _ = try? await ProcessRunner.output("/bin/launchctl", ["enable", target])
             if let plist = item.plistPath, item.appPath == nil {
@@ -260,7 +269,14 @@ struct StartupRow: View {
         HStack(spacing: 12) {
             AppIcon(path: item.appPath, name: item.name, size: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.name).font(.system(size: 13, weight: .medium))
+                HStack(spacing: 5) {
+                    Text(item.name).font(.system(size: 13, weight: .medium))
+                    if item.unknownDeveloper {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.warn)
+                            .help(String(localized: "Neznámý vývojář: není podepsané ověřeným vývojářem. Pokud to nepoznáváš, vypni to."))
+                            .accessibilityLabel("Neznámý vývojář")
+                    }
+                }
                 Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()

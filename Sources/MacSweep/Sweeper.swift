@@ -25,6 +25,7 @@ final class Sweeper {
             case "logs": String(localized: "Staré logy")
             case "codex": String(localized: "Staré Codex konverzace")
             case "downloads": String(localized: "Staré stažené soubory")
+            case "device_backups": String(localized: "Staré zálohy iPhonu a iPadu")
             case "node_modules": String(localized: "Závislosti nečinných projektů")
             default: key
             }
@@ -52,6 +53,7 @@ final class Sweeper {
             case "logs": String(localized: "Starší než 30 dní")
             case "codex": String(localized: "Starší než 30 dní")
             case "downloads": String(localized: "Starší než 60 dní. Půjdou do Koše.")
+            case "device_backups": String(localized: "Neaktualizované 90+ dní a stažené aktualizace iOS. Půjdou do Koše.")
             case "node_modules": String(localized: "node_modules, venv… Bez změny 30+ dní")
             default: ""
             }
@@ -68,6 +70,7 @@ final class Sweeper {
             case "logs": "doc.text"
             case "codex": "bubble.left.and.text.bubble.right"
             case "downloads": "arrow.down.circle"
+            case "device_backups": "externaldrive.badge.timemachine"
             case "node_modules": "folder"
             default: "doc"
             }
@@ -83,6 +86,11 @@ final class Sweeper {
         let bytes: Int64
         var id: String { path }
     }
+
+    /// Categories the script moves to the Trash: they free nothing until it is emptied.
+    static let trashing: Set<String> = ["downloads", "device_backups"]
+    /// Categories that start unticked, for new and upgrading users alike: they hold data that can't be downloaded again.
+    static let optIn: Set<String> = ["device_backups"]
 
     enum Phase: Equatable { case idle, running, done(freed: Int64, trashed: Bool), failed(String) }
 
@@ -189,10 +197,10 @@ final class Sweeper {
         }
     }
 
-    /// What the swept categories shrank by. Downloads only move to the Trash, so they free nothing yet.
+    /// What the swept categories shrank by. Trashed categories free nothing yet.
     static func freed(before: [Item], after: [Item], swept: Set<String>) -> Int64 {
         let remaining = Dictionary(after.map { ($0.key, $0.bytes) }, uniquingKeysWith: { $1 })
-        return before.filter { swept.contains($0.key) && $0.key != "downloads" }
+        return before.filter { swept.contains($0.key) && !trashing.contains($0.key) }
             .reduce(0) { $0 + max($1.bytes - (remaining[$1.key] ?? 0), 0) }
     }
 
@@ -208,7 +216,7 @@ final class Sweeper {
         if lastScan == nil { await scanNow() }
         let before = items
         let swept = Set(selectedItems.map(\.key))
-        let trashed = swept.contains("downloads")
+        let trashed = !swept.isDisjoint(with: Self.trashing)
         let progress = FileManager.default.temporaryDirectory.appendingPathComponent("macsweep-progress")
         try? "".write(to: progress, atomically: true, encoding: .utf8)
         phase = .running
@@ -241,6 +249,7 @@ final class Sweeper {
 
     init() {
         migrateLegacyAgent()
+        untickNewOptInCategories()
         Task { [weak self] in
             while true {
                 try? await Task.sleep(for: .seconds(60))
@@ -281,6 +290,16 @@ final class Sweeper {
             if loaded { _ = try? await ProcessRunner("/bin/launchctl", ["bootout", target]).run() }
             try? FileManager.default.trashItem(at: plist, resultingItemURL: nil)
         }
+    }
+
+    /// Each opt-in category is unticked once; after that the user's choice stands.
+    private func untickNewOptInCategories() {
+        let applied = Set(UserDefaults.standard.stringArray(forKey: "optInApplied") ?? [])
+        let new = Self.optIn.subtracting(applied)
+        guard !new.isEmpty else { return }
+        skipped.formUnion(new)
+        saveSkipped()
+        UserDefaults.standard.set(applied.union(new).sorted(), forKey: "optInApplied")
     }
 
     static func openLog() {

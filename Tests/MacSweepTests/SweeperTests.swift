@@ -31,4 +31,9 @@ struct SweeperTests {
         let before = [Sweeper.Item(key: "downloads", bytes: 5_000)]
         #expect(Sweeper.freed(before: before, after: [], swept: ["downloads"]) == 0)
     }
+
+    @Test func trashedDeviceBackupsFreeNothing() {
+        let before = [Sweeper.Item(key: "device_backups", bytes: 40_000), Sweeper.Item(key: "logs", bytes: 100)]
+        #expect(Sweeper.freed(before: before, after: [], swept: ["device_backups", "logs"]) == 100)
+    }
 }

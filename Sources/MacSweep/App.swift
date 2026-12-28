@@ -1,11 +1,26 @@
 import AppKit
 import Charts
+import ServiceManagement
 import Sparkle
 import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
-    case analyze, files, apps, startup, advisor
+    case analyze, files, apps, startup, security, advisor
     var id: String { rawValue }
+
+    /// Sections whose tools are installed: Disk Analysis and Apps run on Mole, the Advisor on Claude Code.
+    /// A Mac without Homebrew or Claude doesn't see sections that could only say what to install.
+    static var available: [Section] {
+        allCases.filter { section in
+            switch section {
+            case .analyze, .apps: Shell.moleMissing == nil
+            case .advisor: Shell.claude != nil
+            default: true
+            }
+        }
+    }
+
+    var isAvailable: Bool { Self.available.contains(self) }
 
     var title: String {
         switch self {
@@ -13,6 +28,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .files: String(localized: "Soubory")
         case .apps: String(localized: "Aplikace")
         case .startup: String(localized: "Spouštění")
+        case .security: String(localized: "Bezpečnost")
         case .advisor: String(localized: "Poradce")
         }
     }
@@ -23,6 +39,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .files: "doc.on.doc"
         case .apps: "square.grid.2x2"
         case .startup: "power"
+        case .security: "checkmark.shield"
         case .advisor: "text.bubble"
         }
     }
@@ -31,17 +48,23 @@ enum Section: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class AppState {
-    var section: Section = .analyze
+    var section: Section = Section.available.first ?? .files
 }
 
 @main
 struct MacSweepApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    /// Read before anything below can write to the defaults.
+    private let firstLaunch = FirstLaunch.detect()
     @State private var monitor = SystemMonitor()
     @State private var state = AppState()
     @State private var advisor = Advisor()
     @State private var sweeper = Sweeper.shared
     @State private var growth = FolderGrowth()
+
+    init() {
+        if firstLaunch { FirstLaunch.applyDefaults() }
+    }
 
     var body: some Scene {
         MenuBarExtra {
@@ -66,6 +89,23 @@ struct MacSweepApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)
+    }
+}
+
+/// A fresh install starts set up for someone who never opens settings:
+/// it launches at login and sweeps every Sunday. Both can be switched off in the ⋯ menu.
+@MainActor
+enum FirstLaunch {
+    /// No saved defaults at all: earlier versions always leave some (Sparkle's, the disk history).
+    static func detect() -> Bool {
+        guard let id = Bundle.main.bundleIdentifier else { return false } // `swift run`
+        return UserDefaults.standard.persistentDomain(forName: id)?.isEmpty ?? true
+    }
+
+    static func applyDefaults() {
+        Sweeper.shared.setAuto(true)
+        // Quietly: outside /Applications (e.g. run from the DMG) this fails and the switch stays off.
+        try? SMAppService.mainApp.register()
     }
 }
 
@@ -147,7 +187,7 @@ struct MainView: View {
     /// Plain rows instead of a sidebar List, which would paint the selection in the system's blue.
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Section.allCases) { section in
+            ForEach(Section.available) { section in
                 SidebarRow(section: section, selected: state.section == section) { state.section = section }
             }
             Spacer()
@@ -176,6 +216,7 @@ struct MainView: View {
         case .files: FilesView()
         case .apps: AppsView()
         case .startup: StartupView()
+        case .security: SecurityView()
         case .advisor: AdvisorView()
         }
     }
